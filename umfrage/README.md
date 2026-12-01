@@ -38,18 +38,9 @@ Nach der Anmeldung gibt es links (am Handy oben) ein Menü:
 | **Vergleichen** | zwei Fragen gegeneinander, z. B. „Preis nach Alter“ oder „Produkte nach Plattform“ (Kreuztabelle) |
 | **Offene Antworten** | alle Texte aus der offenen Frage |
 | **Einzelne Antworten** | eine Zeile pro Teilnahme |
-| **Sekundärforschung** | Preise, Angebote und Bewertungen der Mitbewerber, Einkaufspreise, Marktdaten (siehe unten) |
 | **Export & Verwaltung** | CSV für Excel, Drucken als PDF, Testantworten löschen |
 
 Oben auf den Seiten steht ein **Filter**: Damit zählt ihr nur Befragte mit einer bestimmten Antwort, z. B. nur die 16- bis 20-Jährigen. Mit dem Häkchen „auch aussortierte zählen“ kommen die Antworten mit falscher Kontrollfrage dazu.
-
-## Sekundärforschung
-
-Die Daten stehen in [`sekundaer.js`](sekundaer.js): pro Produkt die Mitbewerber (Preis, Angebot, Bewertung, Quelle), die Einkaufspreise (EK) und ein Fazit, dazu Zahlen zum Gaming-Markt.
-
-**Wichtig:** Die Werte stammen aus Suchergebnissen vom 17.11.2026. Die Shop-Seiten selbst wurden dabei nicht geöffnet. **Prüft jeden Wert, den ihr zeigt, über den Link in der Spalte „Quelle“ nach** und korrigiert ihn in `sekundaer.js`.
-
-Die Einkaufspreise aus dem Großhandel stehen in US-Dollar. Tragt in `sekundaer.js` bei `dollarKurs` den aktuellen Kurs ein (z. B. `0.92`), dann rechnet die Seite den Rohgewinn pro Stück aus.
 
 ## Die Fragen
 
@@ -116,8 +107,8 @@ Dann im Browser öffnen: `http://localhost:8080` (Nick), `http://localhost:8081`
 |---|---|
 | [`fragen.js`](fragen.js) | alle Fragen und die Prüfung der Antworten |
 | [`versionen.js`](versionen.js) | die drei Versionen (Nick, Noah, Luca) |
-| [`sekundaer.js`](sekundaer.js) | die Daten der Sekundärforschung |
+| [`sekundaer.js`](sekundaer.js) | die Daten der Sekundärforschung (nicht im Auswertungszentrum zu sehen) |
 | [`server.js`](server.js) | der Webserver: Umfrage ausliefern, Antworten speichern, Anmeldung im Auswertungszentrum |
 | [`auswertung.js`](auswertung.js) | zählt die Antworten aus und baut die CSV-Datei |
-| [`seiten.js`](seiten.js), [`sekundaer-seite.js`](sekundaer-seite.js) | die Seiten des Auswertungszentrums |
+| [`seiten.js`](seiten.js) | die Seiten des Auswertungszentrums |
 | [`public/`](public/) | Startseite, Aussehen (CSS), Ablauf der Umfrage im Browser, Bilder |

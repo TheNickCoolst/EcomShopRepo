@@ -1,14 +1,11 @@
 // Die Seiten des Auswertungszentrums: Anmeldung, Menü und alle Ansichten.
-// Gezählt wird in auswertung.js, die Sekundärforschung steht in sekundaer.js.
+// Gezählt wird in auswertung.js.
 import {
   escapeHtml as e, prozent, komma, datumZeit, minuten, kurzname, fragenFuer, istGeschlossen,
   wert, optionenVon, auswahl, auswerten, frageAuswerten, spitzenreiter, proTag, kreuztabelle,
   kernaussagen, filterLesen,
 } from './auswertung.js';
 import { versionen, TEAM, passwortVariable } from './versionen.js';
-import { sekundaerAnsicht } from './sekundaer-seite.js';
-
-const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
 
 // --- Bausteine ------------------------------------------------------------------------
 
@@ -18,7 +15,6 @@ const symbole = {
   vergleich: '<path d="M3 5h18v14H3zM3 10h18M9 5v14M15 5v14"/>',
   texte: '<path d="M4 5h16v11H9l-5 4z"/>',
   antworten: '<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
-  sekundaer: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>',
   export: '<path d="M12 4v11M7 11l5 5 5-5M4 20h16"/>',
 };
 const symbol = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${symbole[name]}</svg>`;
@@ -29,7 +25,6 @@ const ansichten = [
   { id: 'vergleich', symbol: 'vergleich', name: 'Vergleichen' },
   { id: 'texte', symbol: 'texte', name: 'Offene Antworten' },
   { id: 'antworten', symbol: 'antworten', name: 'Einzelne Antworten' },
-  { id: 'sekundaer', symbol: 'sekundaer', name: 'Sekundärforschung' },
   { id: 'export', symbol: 'export', name: 'Export & Verwaltung' },
 ];
 
@@ -448,10 +443,6 @@ export function zentrumSeite({ zentrum, ansicht, alleSaetze, abfrage, basisUrl, 
       break;
     case 'texte': inhalt = texte(daten); leiste = mitFilter(); break;
     case 'antworten': inhalt = einzelne(daten); leiste = mitFilter(); break;
-    case 'sekundaer':
-      inhalt = sekundaerAnsicht({ saetze: auswahl(alleSaetze), euro, balkenListe });
-      untertitel = 'Daten, die es schon gibt: Preise, Angebote und Bewertungen der Mitbewerber, dazu unser Einkaufspreis';
-      break;
     case 'export': inhalt = exportAnsicht(daten); untertitel = stand; break;
     default: return null;
   }
