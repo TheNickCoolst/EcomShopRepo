@@ -2,10 +2,10 @@
 
 Unsere **Primärforschung**: eine kurze Online-Umfrage, die auf **Railway** läuft.
 
-- **9 bis 15 Fragen, je nach Antworten, ca. 2 bis 3 Minuten** (Vorgabe: höchstens 3 Minuten)
+- **9 bis 16 Fragen, je nach Antworten, ca. 2 bis 3 Minuten** (Vorgabe: höchstens 3 Minuten)
 - **Fragen passen sich den Antworten an** (Filterfragen): Wer nicht zockt, bekommt „Worauf spielst du?“ gar nicht erst. Wer nur an der Konsole spielt, sieht kein Mauspad. Wer „Keins davon“ wählt, bekommt keine Preisfragen. Details unten bei „Wie sich die Fragen anpassen“
 - **Preis selbst eintippen**: Bei der Zahlungsbereitschaft wird der Höchstbetrag fürs Lieblingsprodukt eingetippt. Die Leitfrage danach rechnet damit („24,99 €, das passt in dein Budget von 30 €“ oder „also 5 € mehr, als du zahlen würdest. Würdest du trotzdem …?“)
-- **Sekundärforschung steckt mit drin**: Bei der Leitfrage sehen alle die Preise der Mitbewerber zu *ihrem* Lieblingsprodukt (aus [`sekundaer.js`](sekundaer.js)), mit Quelle und Datum unter der Frage
+- **Sekundärforschung steckt mit drin**: Bei der Leitfrage sehen alle die Preise der Mitbewerber zu *ihrem* Lieblingsprodukt (aus [`sekundaer.js`](sekundaer.js)), mit Quelle und Datum unter der Frage. Später kommt der **Konkurrenz-Check**: ein echter Mitbewerber mit Preis („Bei Amazon gibt es ein XXL-Mauspad mit deinem Foto und Text schon ab 20,99 €. Bei LootLager bekommst du … für 24,99 €. Würdest du trotzdem bei uns kaufen?“)
 - fast nur **geschlossene Fragen** zum Antippen, **1 Betrag zum Eintippen**, **2 Kontrollfragen** („Bitte tippe auf Lila“ und „Wie viele Beine hat eine Katze?“) und **1 offene Frage** (freiwillig)
 - **handytauglich**: eine Frage pro Bildschirm, große Knöpfe, Fortschrittsbalken
 - **am PC genauso**: links die Bühne mit der Truhe, rechts die Frage. Mit den Zifferntasten wählt man eine Antwort, mit Enter geht es weiter
@@ -62,9 +62,12 @@ Oben auf den Seiten steht ein **Filter**: Damit zählt ihr nur Befragte mit eine
 | 10 | **Kontrollfrage 1**: Bitte tippe auf „Lila“ | eine Antwort | alle | Wer falsch tippt, hat nicht gelesen und wird aussortiert |
 | 11 | Wo kaufst du Gaming-Zubehör meistens? | mehrere | alle. Wer nicht zockt: „… z. B. als Geschenk?“ | Wer sind unsere Mitbewerber? |
 | 12 | Was ist dir beim Kauf am wichtigsten? | eine Antwort | alle. Wer noch nie Gaming-Zubehör gekauft hat, bekommt „Was wäre dir … am wichtigsten?“ | Womit sollen wir werben? |
-| 13 | **Kontrollfrage 2**: Wie viele Beine hat eine Katze? | eine Antwort | alle | Zweiter Check, wer bei einer der beiden falsch liegt, wird aussortiert |
-| 14 | Wo würdest du von einem neuen Gaming-Shop erfahren? | eine Antwort | alle | Wo machen wir Werbung? |
-| 15 | Was müsste ein neuer Gaming-Shop bieten, damit du dort bestellst? | **offen**, freiwillig | alle, Text passend zu den Antworten: „Keins davon“ → Wunschprodukt, Kaufabsicht Nein → „Was müssten wir ändern?“, Ja → „Was sollten wir noch bieten?“ | Ideen, an die wir nicht gedacht haben |
+| 13 | **Konkurrenz-Check**, z. B. „Dir ist ein niedriger Preis am wichtigsten. Bei Amazon gibt es ein XXL-Mauspad mit deinem Foto und Text schon ab 20,99 €. Bei LootLager bekommst du ein XXL-Mauspad mit deinem eigenen Design für 24,99 €. Würdest du trotzdem bei uns kaufen?“ | eine Antwort | nur wer ein Lieblingsprodukt hat. Der Mitbewerber passt zu Lieblingsprodukt und Frage 12: Wem Qualität oder Design am wichtigsten ist, bekommt einen Markenhersteller **ohne** eigenes Design (z. B. Razer, Corsair), sonst einen **günstigeren** Anbieter **mit** eigenem Design (z. B. Amazon). Ist der Mitbewerber teurer: „Würdest du eher bei uns kaufen?“ | **Sekundärforschung in der Frage**: Kaufen sie bei uns, auch wenn sie einen echten Mitbewerber mit Preis vor Augen haben? Anbieter, Produkt und Stand stehen unter der Frage |
+| 14 | **Kontrollfrage 2**: Wie viele Beine hat eine Katze? | eine Antwort | alle | Zweiter Check, wer bei einer der beiden falsch liegt, wird aussortiert |
+| 15 | Wo würdest du von einem neuen Gaming-Shop erfahren? | eine Antwort | alle | Wo machen wir Werbung? |
+| 16 | Was müsste ein neuer Gaming-Shop bieten, damit du dort bestellst? | **offen**, freiwillig | alle, Text passend zu den Antworten: „Keins davon“ → Wunschprodukt, Kaufabsicht Nein → „Was müssten wir ändern?“, Ja → „Was sollten wir noch bieten?“ | Ideen, an die wir nicht gedacht haben |
+
+Welcher Mitbewerber gezeigt wurde, speichert die Umfrage unsichtbar mit („Verglichen mit“). So zeigen Kernaussage und „Vergleichen“, wie viele trotz günstigerem Anbieter oder trotz Markenhersteller bei uns kaufen würden.
 
 In der ersten Fassung gab es eine Preisfrage mit festen Spannen nur zum Mauspad (`preis`). Sie wird nicht mehr gestellt, die alten Antworten stehen aber weiter im Zentrum („Preis Mauspad (alt)“) und in der CSV.
 
@@ -125,7 +128,7 @@ Dann im Browser öffnen: `http://localhost:8080` (Nick), `http://localhost:8081`
 |---|---|
 | [`fragen.js`](fragen.js) | alle Fragen und die Prüfung der Antworten |
 | [`versionen.js`](versionen.js) | die drei Versionen (Nick, Noah, Luca) |
-| [`sekundaer.js`](sekundaer.js) | die Daten der Sekundärforschung. Nicht im Auswertungszentrum zu sehen, aber in der Umfrage: Feld `umfrage` je Produkt = Preisvergleich bei der Leitfrage |
+| [`sekundaer.js`](sekundaer.js) | die Daten der Sekundärforschung. Nicht im Auswertungszentrum zu sehen, aber in der Umfrage: Feld `umfrage` je Produkt = Preisvergleich bei der Leitfrage, darin `konkurrenz` = welcher Mitbewerber im Konkurrenz-Check genannt wird (`guenstig` und/oder `ohneDesign`, muss in `mitbewerber` stehen) |
 | [`public/logik.js`](public/logik.js) | welche Fragen und Antworten jemand sieht (läuft im Browser und auf dem Server) |
 | [`server.js`](server.js) | der Webserver: Umfrage ausliefern, Antworten speichern, Anmeldung im Auswertungszentrum |
 | [`auswertung.js`](auswertung.js) | zählt die Antworten aus und baut die CSV-Datei |

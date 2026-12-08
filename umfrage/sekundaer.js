@@ -19,6 +19,13 @@
 //   markt      was die Mitbewerber verlangen, als Satz. Die Zahlen kommen aus den Mitbewerbern darüber
 //   lootlager  unser Angebot als Satz, {preis} wird durch unserPreis ersetzt
 //   quellen    welche Mitbewerber das sind (Namen wie bei "anbieter"). Steht klein unter der Frage
+//   konkurrenz einzelne Mitbewerber für den „Konkurrenz-Check“ in der Umfrage („Bei Amazon gibt es das schon
+//              für 20,99 €. Bei LootLager … Würdest du trotzdem bei uns kaufen?“). Je Eintrag:
+//                art       'guenstig'   = günstigerer Anbieter MIT eigenem Design
+//                          'ohneDesign' = Marken- oder Fertigprodukt OHNE eigenes Design
+//                anbieter, produkt  genau wie beim Mitbewerber oben. Der Preis wird von dort übernommen
+//                satz      so steht es in der Frage, {preis} = Preis des Mitbewerbers
+//              Welcher Eintrag kommt, hängt davon ab, was der befragten Person beim Kauf am wichtigsten ist (fragen.js).
 // Ändert ihr hier einen Preis, ändert sich die Frage in der Umfrage mit.
 
 export const stand = '17.11.2026';
@@ -40,6 +47,10 @@ export const produkte = [
       markt: 'Ein XXL-Mauspad mit eigenem Design kostet in Spezial-Shops ca. 40 bis 50 €',
       lootlager: 'Bei LootLager kostet es {preis}',
       quellen: ['propads.gg', 'Sunnywall', 'SETUPKING', 'Deskyou'],
+      konkurrenz: [
+        { art: 'guenstig', anbieter: 'Amazon (Naispanda)', produkt: 'Personalisiertes Mauspad mit Foto und Text, 90 × 40 cm', satz: 'Bei Amazon gibt es ein XXL-Mauspad mit deinem Foto und Text schon ab {preis}' },
+        { art: 'ohneDesign', anbieter: 'Razer', produkt: 'Gigantus V2 XXL, 940 × 410 mm', satz: 'Das Marken-Mauspad Razer Gigantus V2 XXL kostet {preis}, hat aber kein eigenes Design' },
+      ],
     },
     mitbewerber: [
       { anbieter: 'propads.gg', produkt: 'Custom Mousepad XXL 900 × 400 mm', preis: 49.99, eigenesDesign: true, angebot: 'Dicke, Rand und Oberfläche wählbar, Produktion 2–3 Tage, Versand gratis ab 55 €', bewertung: '411 Bewertungen, ca. 95 % davon 5 Sterne', quelle: 'https://www.propads.gg/en/products/custom-mousepad-xxl-900x400mm' },
@@ -70,6 +81,10 @@ export const produkte = [
       markt: 'Ein Controller-Skin mit eigenem Design kostet in anderen Shops ca. 10 bis 15 €',
       lootlager: 'Bei LootLager kostet er {preis}',
       quellen: ['DeinDesign', 'Skins4u'],
+      konkurrenz: [
+        { art: 'guenstig', anbieter: 'Skins4u', produkt: 'Xbox-Series-Controller-Skin mit Wunschbild', satz: 'Bei Skins4u gibt es einen Controller-Skin mit deinem Wunschbild schon für {preis}' },
+        { art: 'ohneDesign', anbieter: 'Amazon (Skins4u)', produkt: 'Design-Aufkleber für PS5 DualSense, fertige Motive', satz: 'Bei Amazon gibt es Controller-Skins mit fertigen Motiven schon für {preis}, aber nicht mit deinem eigenen Design' },
+      ],
     },
     mitbewerber: [
       { anbieter: 'DeinDesign', produkt: 'Folie für PS5- oder Xbox-Controller selbst gestalten', preis: 14.95, preisText: 'ab 14,95 €', eigenesDesign: true, angebot: 'eigenes Foto im Online-Designer, Versand 3,95 bis 4,95 €, Lieferung 4–6 Werktage', quelle: 'https://www.deindesign.de/de/folien-fuer-spielekonsolen/microsoft-xbox-series-x-controller/selbst-gestalten' },
@@ -98,6 +113,9 @@ export const produkte = [
       markt: 'Keycaps mit eigenem Design gibt es meist nur als ganzes Set, für ca. 65 bis 100 US-$',
       lootlager: 'Bei LootLager bekommst du 4 Tasten mit deinem Gamertag oder Logo für {preis}',
       quellen: ['YUZU Keycaps', 'Thockfactory (Nürnberg)'],
+      konkurrenz: [
+        { art: 'ohneDesign', anbieter: 'Caseking (Glorious)', produkt: 'GPBT Keycaps, 115 Tasten, deutsches Layout', satz: 'Bei Caseking gibt es ein komplettes Keycap-Set von Glorious (115 Tasten) für {preis}, aber ohne eigenes Design' },
+      ],
     },
     mitbewerber: [
       { anbieter: 'Krome Keycaps (UK)', produkt: 'Einzelne Taste mit eigenem Text oder Bild', preis: null, preisText: '3,00 £ pro Taste', eigenesDesign: true, angebot: 'nur Einzeltasten, Versand aus Großbritannien', quelle: 'https://www.kromekeycaps.com/products/create-your-own-custom-xda-text-keycap' },
@@ -124,6 +142,9 @@ export const produkte = [
       markt: 'Gravierte LED-Schilder mit Namen kosten ca. 20 bis 40 €, echte Neon-Schriftzüge ab ca. 200 €',
       lootlager: 'Bei LootLager bekommst du einen echten Neon-Schriftzug mit deinem Namen für {preis}',
       quellen: ['Amazon (Namofactur)', 'Amazon (soulglass)', 'Rosezo', 'NEON EVERGLOW', 'BeMyNeon'],
+      konkurrenz: [
+        { art: 'guenstig', anbieter: 'Amazon (Namofactur)', produkt: 'Personalisiertes Gamer-LED-Schild mit Namen', satz: 'Bei Amazon gibt es ein graviertes LED-Schild mit deinem Namen schon für {preis}, allerdings keinen echten Neon-Schriftzug' },
+      ],
     },
     mitbewerber: [
       { anbieter: 'Amazon (Namofactur)', produkt: 'Personalisiertes Gamer-LED-Schild mit Namen', preis: 19.99, eigenesDesign: true, angebot: 'Namensgravur. Kritik in Bewertungen: wackelig, dünnes Material', bewertung: '4,4 von 5 (635 Bewertungen)', quelle: 'https://www.amazon.de/Personalisiertes-Jugendzimmer-Leuchtschild-Zockerzimmer-Schreibtisch/dp/B0BFRBS19R' },
@@ -151,6 +172,10 @@ export const produkte = [
       markt: 'Ein Headset-Halter mit Gravur kostet in anderen Shops ca. 18 bis 25 €',
       lootlager: 'Bei LootLager kostet er mit deinem Gamertag {preis}',
       quellen: ['Amazon (YuanDian)', 'LUMIQY'],
+      konkurrenz: [
+        { art: 'guenstig', anbieter: 'Amazon (YuanDian)', produkt: 'Personalisierter Kopfhörerständer mit RGB-Licht', satz: 'Bei Amazon gibt es einen Kopfhörerständer mit RGB-Licht und deinem Gamertag schon ab {preis}' },
+        { art: 'ohneDesign', anbieter: 'Corsair', produkt: 'ST100 RGB Kopfhörerständer', satz: 'Der Marken-Ständer Corsair ST100 RGB kostet ab {preis}, aber ohne eigenes Design' },
+      ],
     },
     mitbewerber: [
       { anbieter: 'Amazon (YuanDian)', produkt: 'Personalisierter Kopfhörerständer mit RGB-Licht', preis: 24.99, preisText: 'ab 24,99 €', eigenesDesign: true, angebot: 'Gravur mit Namen oder Gamertag, Listenpreis 34,98 €', bewertung: '4,4 von 5', quelle: 'https://www.amazon.de/YuanDian-personalisierte-Kopfh%C3%B6rer-Schreibtisch-Gaming-Headset-Halter-Kundenspezifisch/dp/B0BJJ7VTP6' },

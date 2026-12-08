@@ -126,12 +126,18 @@ export function durchlaufen(fragen, eingabe = {}) {
 //   textWenn     [{ wenn: Bedingung, text }]: der erste passende Text ersetzt den normalen
 //   platzhalter  { frage, werte: { Antwort: { markt: '…', … } } }: füllt {markt} usw. passend zur Antwort
 //                auf die genannte Frage (so kommen die Preise der Sekundärforschung zum Lieblingsprodukt in die Frage)
+//                "frage" kann auch eine Liste sein, z. B. ['favorit', 'konkurrent']: Dann heißt der Schlüssel
+//                in "werte" „XXL-Mauspad | Anbieter ohne eigenes Design“ (Antworten mit " | " verbunden)
 //                Mit betrag: 'zahlung' gibt es zusätzlich {betrag} (der eingetippte Betrag) und
 //                {differenz} (Abstand zwischen diesem Betrag und unserem Preis, Feld "preisWert")
+export function platzhalterSchluessel(platzhalter, antworten) {
+  return [].concat(platzhalter.frage).map((id) => antworten[id]).join(' | ');
+}
+
 function fuellen(text, frage, antworten) {
   if (!text || !frage.platzhalter) return text;
   const { platzhalter } = frage;
-  const werte = { ...(platzhalter.werte[antworten[platzhalter.frage]] ?? {}) };
+  const werte = { ...(platzhalter.werte[platzhalterSchluessel(platzhalter, antworten)] ?? {}) };
   const betrag = antworten[platzhalter.betrag];
   if (typeof betrag === 'number') {
     werte.betrag = euro(betrag);

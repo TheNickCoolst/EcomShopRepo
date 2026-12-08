@@ -7,7 +7,7 @@ import {
 } from './auswertung.js';
 import { versionen, TEAM, passwortVariable } from './versionen.js';
 import { fragen, oeffentlicheFragen } from './fragen.js';
-import { frageText, hinweisText } from './public/logik.js';
+import { frageText, hinweisText, durchlaufen } from './public/logik.js';
 
 // --- Bausteine ------------------------------------------------------------------------
 
@@ -288,6 +288,7 @@ function bedingungText(b) {
 const platzhalterLesbar = {
   produkt: 'Lieblingsprodukt', markt: 'Preise der Mitbewerber', lootlager: 'unser Preis', quellen: 'Quellen',
   stand: 'Datum der Recherche', betrag: 'eingetippter Betrag', differenz: 'Differenz zu unserem Preis',
+  satz: 'Mitbewerber mit Preis', schluss: '„Würdest du (trotzdem) bei uns kaufen?“', quelle: 'Quelle',
 };
 const lesbar = (text) => e(text).replace(/\{(\w+)\}/g, (ganz, name) => `<span class="platzhalter">${platzhalterLesbar[name] ?? name}</span>`);
 
@@ -297,9 +298,10 @@ const artText = {
 };
 
 // Beispiele, wie die angepassten Texte bei echten Befragten aussehen
+const beispielBasis = { zocken: 'Täglich', plattform: ['PC', 'PlayStation'], design: 4, vergleich: 'Nein', kaufort: ['Amazon'] };
 const beispiele = [
-  { name: 'Lieblingsprodukt XXL-Mauspad, Budget 30 €', antworten: { zocken: 'Täglich', favorit: 'XXL-Mauspad', zahlung: 30, vergleich: 'Nein' } },
-  { name: 'Lieblingsprodukt Headset-Halter, Budget 20 €', antworten: { zocken: 'Täglich', favorit: 'Headset-Halter', zahlung: 20, vergleich: 'Nein' } },
+  { name: 'XXL-Mauspad, Budget 30 €, niedriger Preis am wichtigsten', antworten: { ...beispielBasis, produkte: ['XXL-Mauspad'], zahlung: 30, kaufgrund: 'Niedriger Preis' } },
+  { name: 'Headset-Halter, Budget 20 €, Qualität am wichtigsten', antworten: { ...beispielBasis, produkte: ['Headset-Halter'], zahlung: 20, kaufgrund: 'Gute Qualität' } },
 ];
 
 function ablaufAnsicht() {
@@ -312,6 +314,7 @@ function ablaufAnsicht() {
       regeln.push(`<li><strong>Kommt nur, wenn</strong> bei ${e(nameVon(frage.optionenAus))} etwas Passendes gewählt wurde${frage.automatisch ? ', und zwar mindestens zwei. Bei genau einem wird es automatisch eingetragen und die Frage übersprungen' : ''}. Zur Auswahl stehen nur die dort gewählten Antworten.</li>`);
     }
     if (!frage.wenn && !frage.optionenAus) regeln.push('<li><strong>Kommt immer.</strong></li>');
+    if (frage.automatisch && !frage.optionenAus) regeln.push('<li><strong>Wird nicht angezeigt:</strong> Die Antwort wird nach den Regeln unten automatisch bestimmt, es bleibt immer genau eine übrig.</li>');
     for (const [option, b] of Object.entries(frage.optionWenn ?? {})) {
       regeln.push(`<li><strong>Antwort „${e(option)}“ nur, wenn</strong> ${e(bedingungText(b))}.</li>`);
     }
@@ -319,9 +322,13 @@ function ablaufAnsicht() {
       regeln.push(`<li><strong>Anderer Text, wenn</strong> ${e(bedingungText(t.wenn))}: <q>${lesbar(t.text)}</q></li>`);
     }
     if (frage.betrag) regeln.push(`<li><strong>Sekundärforschung:</strong> Die Frage nennt die Preise der Mitbewerber zum Lieblingsprodukt (aus <code>sekundaer.js</code>) und unseren Preis, und rechnet mit dem eingetippten Betrag ${e(nameVon(frage.betrag))}.</li>`);
+    else if (frage.sekundaerKonkurrenz) regeln.push(`<li><strong>Sekundärforschung:</strong> Die Frage nennt einen echten Mitbewerber mit Preis (Feld „konkurrenz“ in <code>sekundaer.js</code>), passend zum Lieblingsprodukt und zu ${e(nameVon('konkurrent'))}. Ist der Mitbewerber günstiger, heißt es „Würdest du trotzdem bei uns kaufen?“.</li>`);
     else if (frage.sekundaer) regeln.push(`<li><strong>Passt sich an:</strong> Die Frage nennt das Produkt, das bei ${e(nameVon(frage.sekundaer))} gewählt wurde.</li>`);
     const pub = oeffentlich.find((f) => f.id === frage.id);
-    const bsp = pub?.platzhalter ? `<div class="beispiele">${beispiele.map((b) => `<p><span class="leise">${e(b.name)}:</span> ${e(frageText(pub, b.antworten))}${pub.hinweis ? ` <small>(${e(hinweisText(pub, b.antworten))})</small>` : ''}</p>`).join('')}</div>` : '';
+    const bsp = pub?.platzhalter ? `<div class="beispiele">${beispiele.map((b) => {
+      const antworten = durchlaufen(oeffentlich, b.antworten).antworten;
+      return `<p><span class="leise">${e(b.name)}:</span> ${e(frageText(pub, antworten))}${pub.hinweis ? ` <small>(${e(hinweisText(pub, antworten))})</small>` : ''}</p>`;
+    }).join('')}</div>` : '';
     return `<section class="karte frage">
       <h2><span class="nr">${i + 1}</span>${lesbar(frage.vorlage ?? frage.text)}</h2>
       <p class="leise">${e(kurzname(frage))} · ${artText[frage.typ] ?? frage.typ}</p>
@@ -331,7 +338,7 @@ function ablaufAnsicht() {
   }).join('');
   return `<section class="karte">
       <h2>So passt sich die Umfrage an</h2>
-      <p>Alle bekommen nur Fragen, die zu ihren bisherigen Antworten passen (Filterfragen). Wer nicht zockt, bekommt „Worauf spielst du?“ gar nicht. Wer kein Produkt will, bekommt keine Preisfragen. Der eingetippte Betrag fließt in die Leitfrage ein, und die Gründe passen zum Budget.</p>
+      <p>Alle bekommen nur Fragen, die zu ihren bisherigen Antworten passen (Filterfragen). Wer nicht zockt, bekommt „Worauf spielst du?“ gar nicht. Wer kein Produkt will, bekommt keine Preisfragen. Der eingetippte Betrag fließt in die Leitfrage ein, und die Gründe passen zum Budget. Zwei Fragen bringen die Sekundärforschung direkt in die Umfrage: die Leitfrage (Preise der Spezial-Shops) und der Konkurrenz-Check (ein echter Mitbewerber mit Preis, ausgesucht nach dem, was beim Kauf am wichtigsten ist).</p>
       <p class="leise">Die Regeln stehen in <code>fragen.js</code> und werden im Browser und auf dem Server von derselben Datei (<code>public/logik.js</code>) ausgewertet. Antworten, die nicht zum Weg einer Person passen, nimmt der Server nicht an. Diese Seite wird automatisch aus den Regeln erzeugt.</p>
     </section>
     <div class="fragen">${karten}</div>`;
@@ -363,7 +370,7 @@ function vergleich({ zentrum, saetze, zustand, abfrage }) {
 
   const auswahlFeld = (name, gewaehlt) => `<select name="${name}">${waehlbar.map((f) => `<option value="${e(f.id)}"${f === gewaehlt ? ' selected' : ''}>${e(kurzname(f))}</option>`).join('')}</select>`;
   const vorschlaege = [
-    ['vergleich', 'favorit'], ['vergleich', 'alter'], ['hindernis', 'favorit'], ['favorit', 'alter'],
+    ['vergleich', 'favorit'], ['konkurrenz', 'konkurrent'], ['konkurrenz', 'kaufgrund'], ['vergleich', 'alter'], ['hindernis', 'favorit'], ['favorit', 'alter'],
     ['preis', 'alter'], ['produkte', 'plattform'], ['produkte', 'alter'], ['kanal', 'alter'], ['kaufgrund', 'zocken'],
     ...(zentrum.team ? [['alter', 'version'], ['produkte', 'version']] : []),
   ].filter(([x, y]) => waehlbar.some((f) => f.id === x) && waehlbar.some((f) => f.id === y))

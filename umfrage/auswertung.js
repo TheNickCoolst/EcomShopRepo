@@ -158,6 +158,7 @@ export function auswerten(alleSaetze, saetze, zentrum) {
     dauerMedian: median(dauer),
     erste: zeiten[0],
     letzte: zeiten.at(-1),
+    saetze,
     ergebnisse: fragenFuer(zentrum).map((frage) => frageAuswerten(saetze, frage)),
   };
 }
@@ -275,6 +276,25 @@ export function kernaussagen(a) {
       text: `würden für ihr Lieblingsprodukt mindestens unseren Preis zahlen (eingetippter Höchstbetrag, ${zahlung.n} Befragte). `
         + `Beim häufigsten Lieblingsprodukt ${beliebt.produkt} liegt der Median bei ${euroFormat.format(beliebt.median)}, unser Preis bei ${euroFormat.format(beliebt.preis)}.`,
     });
+  }
+
+  // Konkurrenz-Check: echter Mitbewerber aus der Sekundärforschung, getrennt nach Art des Vergleichs
+  const konkurrent = fragen.find((f) => f.id === 'konkurrent');
+  if (finde('konkurrenz') && konkurrent) {
+    const ja = ['Ja, sicher', 'Eher ja'];
+    const teile = konkurrent.optionen.map((art) => {
+      const gruppe = a.saetze.filter((s) => s.antworten?.konkurrent === art && s.antworten?.konkurrenz);
+      return { art, n: gruppe.length, ja: gruppe.filter((s) => ja.includes(s.antworten.konkurrenz)).length };
+    }).filter((t) => t.n > 0);
+    const n = teile.reduce((summe, t) => summe + t.n, 0);
+    const jaGesamt = teile.reduce((summe, t) => summe + t.ja, 0);
+    if (n > 0) {
+      aussagen.push({
+        wert: prozent.format(jaGesamt / n),
+        text: `würden auch im direkten Vergleich mit einem echten Mitbewerber aus unserer Sekundärforschung bei uns kaufen (sicher oder eher ja, ${n} Befragte). `
+          + teile.map((t) => `${t.art}: ${prozent.format(t.ja / t.n)} von ${t.n}`).join('. ') + '.',
+      });
+    }
   }
 
   for (const [id, satz] of [

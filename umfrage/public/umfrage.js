@@ -1,7 +1,7 @@
 // Umfrage im Browser: eine Frage pro Bildschirm, Antippen geht direkt weiter.
 // Welche Fragen kommen, hängt von den Antworten ab. Die Regeln stehen in fragen.js,
 // ausgewertet werden sie in logik.js, genau wie auf dem Server.
-import { durchlaufen, sichtbareOptionen, frageText, hinweisText, wertPruefen } from '/logik.js';
+import { durchlaufen, sichtbareOptionen, frageText, hinweisText, wertPruefen, platzhalterSchluessel } from '/logik.js';
 
 const SCHON_DABEI = 'lootlager-umfrage-erledigt';
 // Welche Version der Umfrage das ist (nick, noah, luca), steht im <html>-Tag.
@@ -21,7 +21,7 @@ const antworten = {};
 // (z. B. anderes Lieblingsprodukt nach "Zurück"), gilt die Antwort nicht mehr und wird neu gefragt.
 const bezugBeim = {};
 const bezugVon = (frage, bisher) => (frage.platzhalter
-  ? JSON.stringify([bisher[frage.platzhalter.frage] ?? null, bisher[frage.platzhalter.betrag] ?? null])
+  ? JSON.stringify([platzhalterSchluessel(frage.platzhalter, bisher), bisher[frage.platzhalter.betrag] ?? null])
   : '');
 
 // Der Weg durch die Umfrage, so wie er mit den bisherigen Antworten aussieht.

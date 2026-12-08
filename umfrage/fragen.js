@@ -23,6 +23,8 @@
 //   sekundaer   die Frage bekommt die Preise der Mitbewerber aus sekundaer.js, passend zur Antwort
 //               auf die genannte Frage. Im Text stehen dafür {produkt}, {markt}, {lootlager}, {quellen}, {stand}
 //   betrag      zusätzlich {betrag} (eingetippter Betrag der genannten Frage) und {differenz} (Abstand zu unserem Preis)
+//   sekundaerKonkurrenz  die Frage nennt einen echten Mitbewerber mit Preis (sekundaer.js, Feld "konkurrenz"),
+//               passend zu Lieblingsprodukt und Art des Vergleichs ("konkurrent"). Platzhalter: {satz}, {lootlager}, {schluss}, {quelle}
 //   gefragt     kurze Erklärung fürs Auswertungszentrum, wer die Frage bekommt
 //   archiv      Frage aus einer früheren Fassung: wird nicht mehr gestellt, alte Antworten bleiben auswertbar
 // Eine Bedingung darf sich nur auf Fragen beziehen, die weiter oben stehen.
@@ -44,6 +46,26 @@ const budgetPasst = { frage: 'zahlung', mindestens: unserPreis };
 const budgetZuKlein = { frage: 'zahlung', kleiner: unserPreis };
 const kaufenNein = { frage: 'vergleich', ist: ['Eher nicht', 'Nein'] };
 const kaufenJa = { frage: 'vergleich', ist: ['Ja, sicher', 'Eher ja'] };
+
+// Konkurrenz-Check: Mit welcher Art Mitbewerber wird verglichen?
+// Wem Qualität oder Design am wichtigsten ist, bekommt ein Produkt OHNE eigenes Design (z. B. Razer),
+// allen anderen einen günstigeren Anbieter MIT eigenem Design (z. B. Amazon). Hat das Lieblingsprodukt
+// nur eine der beiden Arten in sekundaer.js, kommt diese.
+const GUENSTIG = 'Günstigerer Anbieter mit eigenem Design';
+const OHNE_DESIGN = 'Anbieter ohne eigenes Design';
+const artName = { guenstig: GUENSTIG, ohneDesign: OHNE_DESIGN };
+const produkteMit = (art) => marktProdukte.filter((p) => p.umfrage?.konkurrenz?.some((k) => k.art === art)).map((p) => p.umfrageOption);
+const qualitaetOderDesign = ['Gute Qualität', 'Cooles Design'];
+const konkurrentWenn = {
+  [GUENSTIG]: { alle: [
+    { frage: 'favorit', ist: produkteMit('guenstig') },
+    { eine: [{ frage: 'kaufgrund', nicht: qualitaetOderDesign }, { frage: 'favorit', nicht: produkteMit('ohneDesign') }] },
+  ] },
+  [OHNE_DESIGN]: { alle: [
+    { frage: 'favorit', ist: produkteMit('ohneDesign') },
+    { eine: [{ frage: 'kaufgrund', ist: qualitaetOderDesign }, { frage: 'favorit', nicht: produkteMit('guenstig') }] },
+  ] },
+};
 
 export const fragen = [
   {
@@ -321,6 +343,43 @@ export const fragen = [
     optionen: ['Niedriger Preis', 'Gute Qualität', 'Cooles Design', 'Schnelle Lieferung', 'Gute Bewertungen'],
   },
   {
+    // Wird nie angezeigt: bestimmt automatisch, mit welcher Art Mitbewerber der Konkurrenz-Check vergleicht
+    // (die Bedingungen lassen immer genau eine Antwort übrig). Steht in den Antworten, damit man im Zentrum
+    // die Ergebnisse nach Art des Vergleichs trennen kann.
+    id: 'konkurrent',
+    kurz: 'Verglichen mit',
+    typ: 'einfach',
+    wenn: { frage: 'favorit', beantwortet: true },
+    gefragt: 'wird nicht gestellt, sondern automatisch bestimmt: wem Qualität oder Design am wichtigsten ist, ein Produkt ohne eigenes Design, sonst ein günstigerer Anbieter mit eigenem Design',
+    text: 'Mit welcher Art Mitbewerber wurde im Konkurrenz-Check verglichen?',
+    optionen: [GUENSTIG, OHNE_DESIGN],
+    optionWenn: konkurrentWenn,
+    automatisch: true,
+  },
+  {
+    // Sekundärforschung in der Umfrage: ein echter Mitbewerber mit Preis aus sekundaer.js ("konkurrenz"),
+    // passend zum Lieblingsprodukt und zu dem, was beim Kauf am wichtigsten ist.
+    id: 'konkurrenz',
+    kurz: 'Konkurrenz-Check',
+    typ: 'einfach',
+    wenn: { frage: 'konkurrent', beantwortet: true },
+    gefragt: 'nur wer ein Lieblingsprodukt hat. Genannt wird ein echter Mitbewerber mit Preis aus der Sekundärforschung: wem Qualität oder Design am wichtigsten ist, ein Produkt ohne eigenes Design, sonst ein günstigerer Anbieter',
+    text: 'Ein echter Mitbewerber (Sekundärforschung) mit Preis gegen LootLager: Würdest du bei uns kaufen?',
+    vorlage: '{satz}. {lootlager}. {schluss}',
+    varianten: {
+      noah: 'Noch ein Vergleich: {satz}. {lootlager}. {schluss}',
+      luca: 'Letzter Preis-Check: {satz}. {lootlager}. {schluss}',
+    },
+    textWenn: [
+      { wenn: { frage: 'kaufgrund', ist: ['Niedriger Preis'] }, text: 'Dir ist ein niedriger Preis am wichtigsten. {satz}. {lootlager}. {schluss}' },
+      { wenn: { frage: 'kaufgrund', ist: ['Gute Qualität'] }, text: 'Dir ist gute Qualität am wichtigsten. {satz}. {lootlager}. {schluss}' },
+      { wenn: { frage: 'kaufgrund', ist: ['Cooles Design'] }, text: 'Dir ist cooles Design am wichtigsten. {satz}. {lootlager}. {schluss}' },
+    ],
+    sekundaerKonkurrenz: true,
+    hinweis: 'Preis aus unserer Recherche, Stand {stand}: {quelle}',
+    optionen: ['Ja, sicher', 'Eher ja', 'Eher nicht', 'Nein'],
+  },
+  {
     id: 'kontrolle2',
     kurz: 'Kontrollfrage 2',
     typ: 'kontrolle',
@@ -401,14 +460,38 @@ export const marktVergleich = Object.fromEntries(marktProdukte.filter((p) => p.u
   stand,
 }]));
 
+// Konkurrenz-Check: Schlüssel „Produkt | Art des Vergleichs“. Der Preis kommt vom Mitbewerber-Eintrag in sekundaer.js.
+export const konkurrenzVergleich = {};
+for (const p of marktProdukte.filter((x) => x.umfrage?.konkurrenz)) {
+  for (const k of p.umfrage.konkurrenz) {
+    const treffer = p.mitbewerber.filter((m) => m.anbieter === k.anbieter && m.produkt === k.produkt);
+    if (treffer.length !== 1 || typeof treffer[0].preis !== 'number') {
+      throw new Error(`sekundaer.js: Für den Konkurrenz-Check bei ${p.name} gibt es „${k.anbieter}“ mit „${k.produkt}“ nicht genau einmal mit Preis.`);
+    }
+    const preis = treffer[0].preis;
+    konkurrenzVergleich[`${p.umfrageOption} | ${artName[k.art]}`] = {
+      satz: k.satz.replaceAll('{preis}', euro.format(preis)),
+      // Unser Produkt ausdrücklich nennen („Bei LootLager bekommst du einen Headset-Halter …“), sonst klingt
+      // „kostet er“ nach dem Produkt des Mitbewerbers. Steht der Satz schon so in sekundaer.js, diesen nehmen.
+      lootlager: marktVergleich[p.umfrageOption].lootlager.startsWith('Bei LootLager bekommst du')
+        ? marktVergleich[p.umfrageOption].lootlager
+        : `Bei LootLager bekommst du ${p.umfrage.produkt} für ${euro.format(p.unserPreis)}`,
+      schluss: preis < p.unserPreis ? 'Würdest du trotzdem bei uns kaufen?' : 'Würdest du eher bei uns kaufen?',
+      quelle: `${k.anbieter}, ${k.produkt}`,
+      stand,
+    };
+  }
+}
+
 // Fassung für den Browser: ohne die richtige Antwort der Kontrollfrage und ohne Notizen fürs Zentrum,
 // mit der Formulierung der jeweiligen Version und den Preisen aus der Sekundärforschung.
 export function oeffentlicheFragen(versionId) {
-  return fragen.filter((f) => !f.archiv).map(({ richtig, kurz, varianten, vorlage, gefragt, preise, sekundaer, betrag, textWenn, ...rest }) => ({
+  return fragen.filter((f) => !f.archiv).map(({ richtig, kurz, varianten, vorlage, gefragt, preise, sekundaer, sekundaerKonkurrenz, betrag, textWenn, ...rest }) => ({
     ...rest,
     text: varianten?.[versionId] ?? vorlage ?? rest.text,
     ...(textWenn && { textWenn: textWenn.map((t) => ({ wenn: t.wenn, text: t.varianten?.[versionId] ?? t.text })) }),
     ...(sekundaer && { platzhalter: { frage: sekundaer, werte: marktVergleich, ...(betrag && { betrag }) } }),
+    ...(sekundaerKonkurrenz && { platzhalter: { frage: ['favorit', 'konkurrent'], werte: konkurrenzVergleich } }),
   }));
 }
 
@@ -468,6 +551,10 @@ export function pruefeAntworten(eingang) {
     }
     if (f.typ === 'kontrolle' && (f.wenn || f.optionWenn)) fehler(`Die Kontrollfrage „${f.id}“ muss immer kommen.`);
     bekannt.set(f.id, f);
+  }
+  for (const p of marktProdukte.filter((x) => x.umfrage)) {
+    if (!p.umfrage.konkurrenz?.length) fehler(`sekundaer.js: Bei ${p.name} fehlt umfrage.konkurrenz.`);
+    for (const k of p.umfrage.konkurrenz ?? []) if (!artName[k.art]) fehler(`sekundaer.js: unbekannte Art „${k.art}“ bei ${p.name}.`);
   }
   for (const p of marktProdukte.filter((x) => x.umfrage && !x.umfrage.produkt)) fehler(`sekundaer.js: Bei ${p.name} fehlt umfrage.produkt.`);
   if (fragen.at(-1).wenn) fehler('Die letzte Frage muss immer kommen, dort steht der Knopf „Absenden“.');
