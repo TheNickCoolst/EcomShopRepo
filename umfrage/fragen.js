@@ -6,6 +6,7 @@
 //   skala     – 1 bis 5, mit Beschriftung links (min) und rechts (max)
 //   kontrolle – Aufmerksamkeits-Check: wer nicht "richtig" wählt, zählt in der Auswertung nicht mit
 //   text      – offene Frage, freiwillig
+//   zahl      – Betrag in Euro zum Eintippen (zwischen min und max)
 //
 // "varianten": leicht andere Formulierung der Frage für einzelne Versionen (siehe versionen.js).
 // Nur der Fragetext ändert sich. Die Antworten bleiben gleich, damit das Team-Zentrum alles zusammenzählen kann.
@@ -20,8 +21,10 @@
 //   automatisch bleibt nur eine Antwort übrig, wird sie eingetragen und die Frage übersprungen
 //   textWenn    anderer Fragetext, wenn die Bedingung stimmt: [{ wenn, text, varianten }]
 //   sekundaer   die Frage bekommt die Preise der Mitbewerber aus sekundaer.js, passend zur Antwort
-//               auf die genannte Frage. Im Text stehen dafür {markt}, {lootlager}, {quellen}, {stand}
+//               auf die genannte Frage. Im Text stehen dafür {produkt}, {markt}, {lootlager}, {quellen}, {stand}
+//   betrag      zusätzlich {betrag} (eingetippter Betrag der genannten Frage) und {differenz} (Abstand zu unserem Preis)
 //   gefragt     kurze Erklärung fürs Auswertungszentrum, wer die Frage bekommt
+//   archiv      Frage aus einer früheren Fassung: wird nicht mehr gestellt, alte Antworten bleiben auswertbar
 // Eine Bedingung darf sich nur auf Fragen beziehen, die weiter oben stehen.
 //
 // Achtung: Wenn die Umfrage schon läuft, keine Antworttexte mehr ändern.
@@ -35,7 +38,12 @@ const zockt = { frage: 'zocken', nicht: ['Nie'] };
 // Wer selbst nicht zockt, sieht alle Produkte (als Geschenk).
 const amPc = { eine: [zocktNicht, { frage: 'plattform', ist: ['PC'] }] };
 const anKonsole = { eine: [zocktNicht, { frage: 'plattform', ist: ['PlayStation', 'Xbox', 'Nintendo Switch'] }] };
-const favoritIst = (produkt) => ({ frage: 'favorit', ist: [produkt] });
+// Unser Preis je Produkt (aus sekundaer.js). Damit vergleicht die Umfrage den eingetippten Betrag.
+const unserPreis = { je: 'favorit', werte: Object.fromEntries(marktProdukte.map((p) => [p.umfrageOption, p.unserPreis])) };
+const budgetPasst = { frage: 'zahlung', mindestens: unserPreis };
+const budgetZuKlein = { frage: 'zahlung', kleiner: unserPreis };
+const kaufenNein = { frage: 'vergleich', ist: ['Eher nicht', 'Nein'] };
+const kaufenJa = { frage: 'vergleich', ist: ['Ja, sicher', 'Eher ja'] };
 
 export const fragen = [
   {
@@ -78,6 +86,20 @@ export const fragen = [
     exklusiv: 'Gar nicht',
   },
   {
+    id: 'design',
+    kurz: 'Eigenes Design',
+    typ: 'skala',
+    wenn: zockt,
+    gefragt: 'nur wer zockt. Steht vor den Produkten, damit die Produktfrage darauf eingehen kann',
+    text: 'Wie wichtig ist dir ein eigenes Design bei Gaming-Zubehör?',
+    varianten: {
+      noah: 'Wie wichtig ist es dir, dass dein Gaming-Zubehör ein eigenes Design hat?',
+      luca: 'Eigenes Design auf deinem Gaming-Zubehör: Wie wichtig ist dir das?',
+    },
+    min: 'egal',
+    max: 'sehr wichtig',
+  },
+  {
     id: 'produkte',
     kurz: 'Produkte',
     typ: 'mehrfach',
@@ -93,6 +115,13 @@ export const fragen = [
       varianten: {
         noah: 'Auch ohne selbst zu spielen: Welches dieser Produkte mit eigenem Design würdest du verschenken?',
         luca: 'Du zockst nicht, aber vielleicht jemand, den du kennst: Was davon würdest du verschenken?',
+      },
+    }, {
+      wenn: { frage: 'design', kleiner: 3 },
+      text: 'Eigenes Design ist dir nicht so wichtig. Würdest du dir trotzdem eins davon mit eigenem Design holen?',
+      varianten: {
+        noah: 'Design ist dir eher egal. Gibt es trotzdem etwas, das du mit eigenem Design kaufen würdest?',
+        luca: 'Auch wenn dir Design nicht so wichtig ist: Wäre hier trotzdem etwas für dich dabei?',
       },
     }],
     hinweis: 'Mehrere Antworten möglich',
@@ -136,107 +165,77 @@ export const fragen = [
     automatisch: true,
   },
   {
-    id: 'design',
-    kurz: 'Eigenes Design',
-    typ: 'skala',
-    wenn: zockt,
-    gefragt: 'nur wer zockt',
-    text: 'Wie wichtig ist dir ein eigenes Design bei Gaming-Zubehör?',
-    varianten: {
-      noah: 'Wie wichtig ist es dir, dass dein Gaming-Zubehör ein eigenes Design hat?',
-      luca: 'Eigenes Design auf deinem Gaming-Zubehör: Wie wichtig ist dir das?',
-    },
-    min: 'egal',
-    max: 'sehr wichtig',
-  },
-  // Zahlungsbereitschaft: Jeder bekommt nur die Preisfrage zu seinem Lieblingsprodukt.
-  // "unsereSpanne" ist die Antwort, in der unser Preis liegt (für die Kernaussage im Auswertungszentrum).
-  {
+    // Erste Fassung: Preisspannen nur zum Mauspad. Wird nicht mehr gefragt (jetzt "zahlung"),
+    // bleibt aber für die alten Antworten im Auswertungszentrum und in der CSV.
     id: 'preis',
-    kurz: 'Preis Mauspad',
+    kurz: 'Preis Mauspad (alt)',
     typ: 'einfach',
-    wenn: favoritIst('XXL-Mauspad'),
-    gefragt: 'nur wer als Erstes ein XXL-Mauspad will',
+    archiv: true,
+    gefragt: 'nur in der ersten Fassung der Umfrage (alte Antworten). Jetzt wird der Betrag eingetippt, siehe „Zahlungsbereitschaft“',
     text: 'Wie viel würdest du für ein XXL-Mauspad mit deinem eigenen Design zahlen?',
-    varianten: {
-      noah: 'Was wäre dir ein XXL-Mauspad mit deinem eigenen Design wert?',
-      luca: 'Ein XXL-Mauspad mit deinem eigenen Motiv: Wie viel würdest du höchstens ausgeben?',
-    },
     optionen: ['bis 15 €', '16–25 €', '26–35 €', 'mehr als 35 €'],
-    unsereSpanne: '16–25 €',
   },
   {
-    id: 'preis_skin',
-    kurz: 'Preis Controller-Skin',
-    typ: 'einfach',
-    wenn: favoritIst('Controller-Skin'),
-    gefragt: 'nur wer als Erstes einen Controller-Skin will',
-    text: 'Wie viel würdest du für einen Controller-Skin mit deinem eigenen Design zahlen?',
+    // Zahlungsbereitschaft zum Lieblingsprodukt, als Betrag zum Eintippen.
+    // Kommt VOR dem Preisvergleich, damit die Antwort nicht von unseren Preisen beeinflusst ist.
+    // Die Leitfrage danach rechnet mit diesem Betrag.
+    id: 'zahlung',
+    kurz: 'Zahlungsbereitschaft',
+    typ: 'zahl',
+    wenn: { frage: 'favorit', beantwortet: true },
+    gefragt: 'nur wer ein Lieblingsprodukt hat. Der Betrag wird eingetippt, die Frage nennt das Lieblingsprodukt',
+    text: 'Wie viel würdest du höchstens für dein Lieblingsprodukt zahlen? (Betrag in Euro)',
+    vorlage: 'Wie viel würdest du höchstens für {produkt} zahlen?',
     varianten: {
-      noah: 'Was wäre dir ein Controller-Skin mit deinem eigenen Design wert?',
-      luca: 'Ein Controller-Skin mit deinem eigenen Motiv: Wie viel würdest du höchstens ausgeben?',
+      noah: 'Was wäre dir {produkt} höchstens wert?',
+      luca: 'Wie viel würdest du maximal für {produkt} ausgeben?',
     },
-    optionen: ['bis 10 €', '11–15 €', '16–20 €', 'mehr als 20 €'],
-    unsereSpanne: '11–15 €',
-  },
-  {
-    id: 'preis_keycaps',
-    kurz: 'Preis Keycaps',
-    typ: 'einfach',
-    wenn: favoritIst('Custom Keycaps'),
-    gefragt: 'nur wer als Erstes Custom Keycaps will',
-    text: 'Wie viel würdest du für 4 Keycaps mit deinem Gamertag oder Logo zahlen?',
-    varianten: {
-      noah: 'Was wären dir 4 Keycaps mit deinem Gamertag oder Logo wert?',
-      luca: '4 Keycaps mit deinem Gamertag oder Logo: Wie viel würdest du höchstens ausgeben?',
-    },
-    optionen: ['bis 10 €', '11–20 €', '21–30 €', 'mehr als 30 €'],
-    unsereSpanne: '11–20 €',
-  },
-  {
-    id: 'preis_led',
-    kurz: 'Preis LED-Schild',
-    typ: 'einfach',
-    wenn: favoritIst('LED-Schild mit Namen'),
-    gefragt: 'nur wer als Erstes ein LED-Schild will',
-    text: 'Wie viel würdest du für ein LED-Schild mit deinem Namen zahlen?',
-    varianten: {
-      noah: 'Was wäre dir ein LED-Schild mit deinem Namen wert?',
-      luca: 'Ein LED-Schild mit deinem Namen: Wie viel würdest du höchstens ausgeben?',
-    },
-    optionen: ['bis 25 €', '26–50 €', '51–100 €', 'mehr als 100 €'],
-    unsereSpanne: '26–50 €',
-  },
-  {
-    id: 'preis_halter',
-    kurz: 'Preis Headset-Halter',
-    typ: 'einfach',
-    wenn: favoritIst('Headset-Halter'),
-    gefragt: 'nur wer als Erstes einen Headset-Halter will',
-    text: 'Wie viel würdest du für einen Headset-Halter mit deinem Gamertag zahlen?',
-    varianten: {
-      noah: 'Was wäre dir ein Headset-Halter mit deinem Gamertag wert?',
-      luca: 'Ein Headset-Halter mit deinem Gamertag: Wie viel würdest du höchstens ausgeben?',
-    },
-    optionen: ['bis 20 €', '21–30 €', '31–40 €', 'mehr als 40 €'],
-    unsereSpanne: '21–30 €',
+    textWenn: [{
+      wenn: zocktNicht,
+      text: 'Wie viel würdest du als Geschenk höchstens für {produkt} ausgeben?',
+      varianten: {
+        noah: 'Was wäre dir {produkt} als Geschenk höchstens wert?',
+        luca: 'Als Geschenk: Wie viel würdest du maximal für {produkt} ausgeben?',
+      },
+    }],
+    sekundaer: 'favorit',
+    hinweis: 'Betrag in Euro eintippen. Es gibt kein Richtig oder Falsch.',
+    min: 0,
+    max: 500,
+    preise: unserPreis,
   },
   {
     // Leitfrage: Ist es sinnvoll, den Onlineshop so einzurichten?
-    // Sekundärforschung in der Umfrage: Jeder sieht die Preise der Mitbewerber zu seinem Lieblingsprodukt
-    // (aus sekundaer.js, Feld "umfrage") und unseren Preis. Erst danach, damit die Preisfrage davor unbeeinflusst bleibt.
+    // Sekundärforschung in der Umfrage: Alle sehen die Preise der Mitbewerber zu ihrem Lieblingsprodukt
+    // (aus sekundaer.js, Feld "umfrage") und unseren Preis, verglichen mit dem Betrag, der gerade eingetippt wurde.
     id: 'vergleich',
     kurz: 'Kaufabsicht',
     typ: 'einfach',
     wenn: { frage: 'favorit', beantwortet: true },
-    gefragt: 'nur wer mindestens ein Produkt will. Gezeigt werden die Preise der Mitbewerber zum Lieblingsprodukt',
-    text: 'Preise der Mitbewerber (Sekundärforschung) und unser Preis für das Lieblingsprodukt: Würdest du bei LootLager bestellen?',
+    gefragt: 'nur wer ein Lieblingsprodukt hat. Gezeigt werden die Preise der Mitbewerber zu diesem Produkt, unser Preis und ob er ins eingetippte Budget passt',
+    text: 'Preise der Mitbewerber (Sekundärforschung), unser Preis und das eigene Budget: Würdest du bei LootLager bestellen?',
     vorlage: '{markt}. {lootlager}. Würdest du bei uns bestellen?',
     varianten: {
       noah: 'Kurzer Preisvergleich: {markt}. {lootlager}. Würdest du bei uns bestellen?',
       luca: 'Zum Vergleich: {markt}. {lootlager}. Würdest du bei uns bestellen?',
     },
+    textWenn: [{
+      wenn: budgetPasst,
+      text: '{markt}. {lootlager}, das passt in dein Budget von {betrag}. Würdest du bei uns bestellen?',
+      varianten: {
+        noah: 'Kurzer Preisvergleich: {markt}. {lootlager}, also im Rahmen deiner {betrag}. Würdest du bei uns bestellen?',
+        luca: 'Zum Vergleich: {markt}. {lootlager}, das liegt in deinem Budget von {betrag}. Würdest du bei uns bestellen?',
+      },
+    }, {
+      wenn: budgetZuKlein,
+      text: '{markt}. {lootlager}, also {differenz} mehr, als du zahlen würdest. Würdest du trotzdem bei uns bestellen?',
+      varianten: {
+        noah: 'Kurzer Preisvergleich: {markt}. {lootlager}, das sind {differenz} über deinem Budget. Würdest du trotzdem bei uns bestellen?',
+        luca: 'Zum Vergleich: {markt}. {lootlager}, also {differenz} mehr als deine {betrag}. Würdest du trotzdem bei uns bestellen?',
+      },
+    }],
     sekundaer: 'favorit',
+    betrag: 'zahlung',
     hinweis: 'Preise aus unserer Recherche, Stand {stand}: {quellen}',
     optionen: ['Ja, sicher', 'Eher ja', 'Eher nicht', 'Nein'],
   },
@@ -244,13 +243,22 @@ export const fragen = [
     id: 'hindernis',
     kurz: 'Grund dagegen',
     typ: 'einfach',
-    wenn: { frage: 'vergleich', ist: ['Eher nicht', 'Nein'] },
-    gefragt: 'nur wer bei der Kaufabsicht „Eher nicht“ oder „Nein“ gewählt hat',
+    wenn: kaufenNein,
+    gefragt: 'nur wer bei der Kaufabsicht „Eher nicht“ oder „Nein“ gewählt hat. „Zu teuer“ steht nur da, wenn unser Preis über dem eingetippten Budget liegt',
     text: 'Was hält dich am ehesten davon ab?',
     varianten: {
       noah: 'Woran liegt es vor allem, dass du eher nicht bestellen würdest?',
       luca: 'Schade! Was ist der Hauptgrund?',
     },
+    textWenn: [{
+      wenn: budgetPasst,
+      text: 'Der Preis passt in dein Budget. Was hält dich dann ab?',
+      varianten: {
+        noah: 'Am Preis liegt es nicht, der passt zu deinem Budget. Woran dann?',
+        luca: 'Der Preis wäre okay für dich. Was ist dann der Hauptgrund?',
+      },
+    }],
+    optionWenn: { 'Zu teuer': budgetZuKlein },
     optionen: ['Zu teuer', 'Ich kenne den Shop nicht', 'Brauche ich nicht wirklich', 'Ich kaufe lieber bei Amazon & Co.', 'Etwas anderes'],
   },
   {
@@ -274,6 +282,14 @@ export const fragen = [
       noah: 'Wo bestellst oder kaufst du dein Gaming-Zubehör normalerweise?',
       luca: 'Wo holst du dir dein Gaming-Zubehör am häufigsten?',
     },
+    textWenn: [{
+      wenn: zocktNicht,
+      text: 'Hast du schon mal Gaming-Zubehör gekauft, z. B. als Geschenk? Wenn ja, wo?',
+      varianten: {
+        noah: 'Wo hast du Gaming-Zubehör gekauft, z. B. als Geschenk?',
+        luca: 'Schon mal Gaming-Zubehör verschenkt? Wo hast du es gekauft?',
+      },
+    }],
     hinweis: 'Mehrere Antworten möglich',
     optionen: [
       'Amazon',
@@ -344,6 +360,27 @@ export const fragen = [
         noah: 'Keins unserer Produkte hat gepasst. Welches Gaming-Zubehör mit eigenem Design hättest du gern?',
         luca: 'Nichts dabei für dich? Was sollten wir stattdessen mit eigenem Design anbieten?',
       },
+    }, {
+      wenn: { frage: 'hindernis', ist: ['Etwas anderes'] },
+      text: 'Du hast „Etwas anderes“ gewählt: Was hält dich ab, und was müssten wir besser machen?',
+      varianten: {
+        noah: 'Was genau hält dich ab, und was könnten wir besser machen?',
+        luca: 'Erzähl mal: Was hält dich ab, und was sollten wir ändern?',
+      },
+    }, {
+      wenn: kaufenNein,
+      text: 'Was müssten wir ändern, damit du doch bei LootLager bestellst?',
+      varianten: {
+        noah: 'Was müsste LootLager anders machen, damit du doch bestellst?',
+        luca: 'Was würde dich doch noch überzeugen, bei uns zu bestellen?',
+      },
+    }, {
+      wenn: kaufenJa,
+      text: 'Was sollten wir noch bieten, damit du wirklich bei uns bestellst?',
+      varianten: {
+        noah: 'Was würde dich endgültig überzeugen, bei LootLager zu bestellen?',
+        luca: 'Fast überzeugt? Was sollten wir noch bieten?',
+      },
     }],
     hinweis: 'Freiwillig. Zum Beispiel ein Produkt, das dir fehlt, ein Rabatt oder etwas ganz anderes',
     maxLaenge: 500,
@@ -356,6 +393,8 @@ export const kontrollfrage = kontrollfragen[0];
 // Preisvergleich aus der Sekundärforschung, je Produkt (Schlüssel = Antwort bei "produkte").
 const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
 export const marktVergleich = Object.fromEntries(marktProdukte.filter((p) => p.umfrage).map((p) => [p.umfrageOption, {
+  produkt: p.umfrage.produkt,
+  preisWert: p.unserPreis,
   markt: p.umfrage.markt,
   lootlager: p.umfrage.lootlager.replaceAll('{preis}', euro.format(p.unserPreis)),
   quellen: p.umfrage.quellen.join(', '),
@@ -365,11 +404,11 @@ export const marktVergleich = Object.fromEntries(marktProdukte.filter((p) => p.u
 // Fassung für den Browser: ohne die richtige Antwort der Kontrollfrage und ohne Notizen fürs Zentrum,
 // mit der Formulierung der jeweiligen Version und den Preisen aus der Sekundärforschung.
 export function oeffentlicheFragen(versionId) {
-  return fragen.map(({ richtig, kurz, varianten, vorlage, gefragt, unsereSpanne, sekundaer, textWenn, ...rest }) => ({
+  return fragen.filter((f) => !f.archiv).map(({ richtig, kurz, varianten, vorlage, gefragt, preise, sekundaer, betrag, textWenn, ...rest }) => ({
     ...rest,
     text: varianten?.[versionId] ?? vorlage ?? rest.text,
     ...(textWenn && { textWenn: textWenn.map((t) => ({ wenn: t.wenn, text: t.varianten?.[versionId] ?? t.text })) }),
-    ...(sekundaer && { platzhalter: { frage: sekundaer, werte: marktVergleich } }),
+    ...(sekundaer && { platzhalter: { frage: sekundaer, werte: marktVergleich, ...(betrag && { betrag }) } }),
   }));
 }
 
@@ -395,9 +434,18 @@ export function pruefeAntworten(eingang) {
   const bedingungPruefen = (b, wo) => {
     if (b.alle || b.eine) return (b.alle ?? b.eine).forEach((x) => bedingungPruefen(x, wo));
     const ziel = bekannt.get(b.frage);
-    if (!ziel) fehler(`${wo} bezieht sich auf „${b.frage}“, die Frage gibt es weiter oben nicht.`);
+    if (!ziel || ziel.archiv) fehler(`${wo} bezieht sich auf „${b.frage}“, die Frage gibt es weiter oben nicht.`);
+    const erlaubt = ziel.typ === 'skala' ? [1, 2, 3, 4, 5] : ziel.optionen ?? [];
     for (const option of [...(b.ist ?? []), ...(b.nicht ?? [])]) {
-      if (!ziel.optionen?.includes(option)) fehler(`${wo}: „${option}“ ist keine Antwort von „${b.frage}“.`);
+      if (!erlaubt.includes(option)) fehler(`${wo}: „${option}“ ist keine Antwort von „${b.frage}“.`);
+    }
+    for (const grenze of [b.kleiner, b.mindestens].filter((g) => g != null)) {
+      if (!['skala', 'zahl'].includes(ziel.typ)) fehler(`${wo}: „${b.frage}“ hat keine Zahl als Antwort.`);
+      if (typeof grenze === 'object') {
+        const je = bekannt.get(grenze.je);
+        if (!je) fehler(`${wo}: „${grenze.je}“ steht nicht weiter oben.`);
+        for (const option of je.optionen) if (typeof grenze.werte[option] !== 'number') fehler(`${wo}: Preis für „${option}“ fehlt.`);
+      }
     }
     return undefined;
   };
@@ -410,7 +458,7 @@ export function pruefeAntworten(eingang) {
       bedingungPruefen(b, `„${f.id}“ (optionWenn)`);
     }
     if (f.optionenAus && !bekannt.has(f.optionenAus)) fehler(`„${f.id}“ (optionenAus): „${f.optionenAus}“ steht nicht weiter oben.`);
-    if (f.unsereSpanne && !f.optionen.includes(f.unsereSpanne)) fehler(`„${f.id}“: unsereSpanne „${f.unsereSpanne}“ ist keine Antwort.`);
+    if (f.betrag && bekannt.get(f.betrag)?.typ !== 'zahl') fehler(`„${f.id}“ (betrag): „${f.betrag}“ ist keine Zahl-Frage weiter oben.`);
     if (f.sekundaer) {
       const quelle = bekannt.get(f.sekundaer);
       if (!quelle) fehler(`„${f.id}“ (sekundaer): „${f.sekundaer}“ steht nicht weiter oben.`);
@@ -421,6 +469,7 @@ export function pruefeAntworten(eingang) {
     if (f.typ === 'kontrolle' && (f.wenn || f.optionWenn)) fehler(`Die Kontrollfrage „${f.id}“ muss immer kommen.`);
     bekannt.set(f.id, f);
   }
+  for (const p of marktProdukte.filter((x) => x.umfrage && !x.umfrage.produkt)) fehler(`sekundaer.js: Bei ${p.name} fehlt umfrage.produkt.`);
   if (fragen.at(-1).wenn) fehler('Die letzte Frage muss immer kommen, dort steht der Knopf „Absenden“.');
   for (const p of marktProdukte.filter((x) => x.umfrage)) {
     for (const name of p.umfrage.quellen) {

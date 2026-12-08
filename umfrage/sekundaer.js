@@ -15,6 +15,7 @@
 //   bewertung     Sterne und Anzahl der Bewertungen, falls gefunden
 //
 // Feld "umfrage" bei einem Produkt (daraus baut fragen.js den Preisvergleich in der Umfrage):
+//   produkt    wie das Produkt in einer Frage heißt („Wie viel würdest du höchstens für … zahlen?“)
 //   markt      was die Mitbewerber verlangen, als Satz. Die Zahlen kommen aus den Mitbewerbern darüber
 //   lootlager  unser Angebot als Satz, {preis} wird durch unserPreis ersetzt
 //   quellen    welche Mitbewerber das sind (Namen wie bei "anbieter"). Steht klein unter der Frage
@@ -35,6 +36,7 @@ export const produkte = [
     unserAngebot: '900 × 400 mm, mit eigenem Motiv',
     umfrageOption: 'XXL-Mauspad',
     umfrage: {
+      produkt: 'ein XXL-Mauspad mit deinem eigenen Design',
       markt: 'Ein XXL-Mauspad mit eigenem Design kostet in Spezial-Shops ca. 40 bis 50 €',
       lootlager: 'Bei LootLager kostet es {preis}',
       quellen: ['propads.gg', 'Sunnywall', 'SETUPKING', 'Deskyou'],
@@ -64,6 +66,7 @@ export const produkte = [
     unserAngebot: 'für PS5, Xbox und Switch',
     umfrageOption: 'Controller-Skin',
     umfrage: {
+      produkt: 'einen Controller-Skin mit deinem eigenen Design',
       markt: 'Ein Controller-Skin mit eigenem Design kostet in anderen Shops ca. 10 bis 15 €',
       lootlager: 'Bei LootLager kostet er {preis}',
       quellen: ['DeinDesign', 'Skins4u'],
@@ -91,6 +94,7 @@ export const produkte = [
     unserAngebot: '4 Tasten mit Gamertag oder Logo',
     umfrageOption: 'Custom Keycaps',
     umfrage: {
+      produkt: '4 Keycaps mit deinem Gamertag oder Logo',
       markt: 'Keycaps mit eigenem Design gibt es meist nur als ganzes Set, für ca. 65 bis 100 US-$',
       lootlager: 'Bei LootLager bekommst du 4 Tasten mit deinem Gamertag oder Logo für {preis}',
       quellen: ['YUZU Keycaps', 'Thockfactory (Nürnberg)'],
@@ -116,6 +120,7 @@ export const produkte = [
     unserAngebot: 'Neon-Schriftzug mit deinem Namen',
     umfrageOption: 'LED-Schild mit Namen',
     umfrage: {
+      produkt: 'ein LED-Schild mit deinem Namen',
       markt: 'Gravierte LED-Schilder mit Namen kosten ca. 20 bis 40 €, echte Neon-Schriftzüge ab ca. 200 €',
       lootlager: 'Bei LootLager bekommst du einen echten Neon-Schriftzug mit deinem Namen für {preis}',
       quellen: ['Amazon (Namofactur)', 'Amazon (soulglass)', 'Rosezo', 'NEON EVERGLOW', 'BeMyNeon'],
@@ -142,6 +147,7 @@ export const produkte = [
     unserAngebot: 'mit graviertem Gamertag',
     umfrageOption: 'Headset-Halter',
     umfrage: {
+      produkt: 'einen Headset-Halter mit deinem Gamertag',
       markt: 'Ein Headset-Halter mit Gravur kostet in anderen Shops ca. 18 bis 25 €',
       lootlager: 'Bei LootLager kostet er mit deinem Gamertag {preis}',
       quellen: ['Amazon (YuanDian)', 'LUMIQY'],

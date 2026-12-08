@@ -602,7 +602,7 @@ Aus der Mitschrift vom 17.11.2026:
 
 | Art | Was wir machen | Stand |
 |---|---|---|
-| **Primärforschung** (wir erheben selbst neue Daten) | Online-Umfrage auf **Railway**: kurz (höchstens 3 Minuten), geschlossene Fragen, 2 Kontrollfragen, 1 offene Frage, Filterfragen (die Fragen passen sich den Antworten an), handytauglich, schnell auswertbar | ✅ gebaut im Ordner [`umfrage/`](umfrage/README.md), muss noch auf Railway |
+| **Primärforschung** (wir erheben selbst neue Daten) | Online-Umfrage auf **Railway**: kurz (höchstens 3 Minuten), geschlossene Fragen, 2 Kontrollfragen, 1 offene Frage, Filterfragen (die Fragen passen sich den Antworten an), Preis zum Eintippen, handytauglich, schnell auswertbar | ✅ gebaut im Ordner [`umfrage/`](umfrage/README.md), muss noch auf Railway |
 | **Sekundärforschung** (wir nutzen Daten, die es schon gibt) | Preise, Reaktionen (Bewertungen) und Angebote der Mitbewerber, dazu unser Einkaufspreis (EK) | ✅ erste Fassung in [`umfrage/sekundaer.js`](umfrage/sekundaer.js). Fließt in die Umfrage ein: Jeder sieht die Mitbewerber-Preise zu seinem Lieblingsprodukt. Werte stammen aus Suchergebnissen und müssen noch nachgeprüft werden |
 
 **Drei Versionen:** Nick, Noah und Luca haben je einen eigenen Umfrage-Link , einen eigenen Port (8080, 8081, 8082) für eine eigene Domain, leicht anders formulierte Fragen und ein eigenes Auswertungszentrum mit eigenem Passwort. Das Team-Zentrum (`/team/auswertung`) zeigt alle Antworten zusammen.

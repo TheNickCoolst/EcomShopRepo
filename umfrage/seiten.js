@@ -3,9 +3,11 @@
 import {
   escapeHtml as e, prozent, komma, datumZeit, minuten, kurzname, fragenFuer, istGeschlossen,
   wert, optionenVon, auswahl, auswerten, frageAuswerten, spitzenreiter, proTag, kreuztabelle,
-  kernaussagen, filterLesen,
+  kernaussagen, filterLesen, euroFormat,
 } from './auswertung.js';
 import { versionen, TEAM, passwortVariable } from './versionen.js';
+import { fragen, oeffentlicheFragen } from './fragen.js';
+import { frageText, hinweisText } from './public/logik.js';
 
 // --- Bausteine ------------------------------------------------------------------------
 
@@ -16,12 +18,14 @@ const symbole = {
   texte: '<path d="M4 5h16v11H9l-5 4z"/>',
   antworten: '<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
   export: '<path d="M12 4v11M7 11l5 5 5-5M4 20h16"/>',
+  ablauf: '<path d="M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9c0 5-12 2-12 6"/>',
 };
 const symbol = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${symbole[name]}</svg>`;
 
 const ansichten = [
   { id: '', symbol: 'uebersicht', name: 'Übersicht' },
   { id: 'fragen', symbol: 'fragen', name: 'Alle Fragen' },
+  { id: 'ablauf', symbol: 'ablauf', name: 'Fragen-Ablauf' },
   { id: 'vergleich', symbol: 'vergleich', name: 'Vergleichen' },
   { id: 'texte', symbol: 'texte', name: 'Offene Antworten' },
   { id: 'antworten', symbol: 'antworten', name: 'Einzelne Antworten' },
@@ -87,6 +91,7 @@ function frageInfo(ergebnis) {
   if (frage.typ === 'skala' && ergebnis.schnitt != null) teile.push(`Durchschnitt ${komma.format(ergebnis.schnitt)} von 5`);
   if (frage.typ === 'kontrolle') teile.push('Kontrollfrage: Wer falsch tippt, wird aussortiert');
   if (frage.typ === 'text') teile.push('freiwillig');
+  if (frage.typ === 'zahl') teile.push(`Betrag zum Eintippen${ergebnis.median != null ? `, Median ${euroFormat.format(ergebnis.median)}` : ''}`);
   if (frage.gefragt) teile.push(`Gefragt: ${e(frage.gefragt)}`);
   return teile.join(' · ');
 }
@@ -246,13 +251,100 @@ function uebersicht({ zentrum, alleSaetze, saetze, zustand, filter, basisUrl, ei
     </div>`;
 }
 
+// Eingetippte Beträge je Lieblingsprodukt, verglichen mit unserem Preis
+function betragTabelle(ergebnis) {
+  if (!ergebnis.n) return '<p class="leise">Noch keine Beträge.</p>';
+  const eur = (zahl) => (zahl == null ? '–' : euroFormat.format(zahl));
+  const zeile = (name, g, fett = false) => `<tr${fett ? ' class="ist-summe"' : ''}>
+    <th scope="row">${e(name)}</th><td class="rechts">${g.n}</td><td class="rechts">${eur(g.median)}</td><td class="rechts">${eur(g.schnitt)}</td>
+    <td class="rechts">${eur(g.min)} bis ${eur(g.max)}</td><td class="rechts">${eur(g.preis)}</td>
+    <td class="rechts">${g.abPreis == null ? '–' : `${prozent.format(g.abPreis / g.n)} (${g.abPreis})`}</td></tr>`;
+  const gruppen = ergebnis.gruppen.filter((g) => g.n > 0);
+  return `<div class="rollen"><table class="tabelle tabelle--breit">
+    <thead><tr><th scope="col">Lieblingsprodukt</th><th scope="col" class="rechts">Antworten</th><th scope="col" class="rechts">Median</th><th scope="col" class="rechts">Durchschnitt</th><th scope="col" class="rechts">von – bis</th><th scope="col" class="rechts">Unser Preis</th><th scope="col" class="rechts">zahlen mind. unseren Preis</th></tr></thead>
+    <tbody>${gruppen.map((g) => zeile(g.produkt, g)).join('')}${gruppen.length > 1 ? zeile('Alle zusammen', { ...ergebnis, preis: null, abPreis: ergebnis.abPreis }, true) : ''}</tbody>
+  </table></div>
+  <p class="leise">Median = der mittlere Betrag: Die Hälfte würde mehr zahlen, die Hälfte weniger. Für die Präsentation besser als der Durchschnitt, weil einzelne sehr hohe Beträge ihn nicht verzerren.</p>`;
+}
+
+// --- Fragen-Ablauf: welche Frage wer bekommt (für die Präsentation und den Lehrer) ----------
+
+const nameVon = (id) => `„${kurzname(fragen.find((f) => f.id === id) ?? { kurz: id })}“`;
+const liste = (werte) => werte.map((w) => `„${w}“`).join(' oder ');
+
+// Macht aus einer Bedingung (siehe public/logik.js) einen deutschen Satz.
+function bedingungText(b) {
+  if (b.alle) return b.alle.map(bedingungText).join(' und ');
+  if (b.eine) return b.eine.map(bedingungText).join(' oder ');
+  const name = nameVon(b.frage);
+  const grenze = (g) => (typeof g === 'number' ? String(g) : `unser Preis für das Produkt bei ${nameVon(g.je)}`);
+  if (b.kleiner != null) return `${name} kleiner als ${grenze(b.kleiner)} ist`;
+  if (b.mindestens != null) return `${name} mindestens so hoch wie ${grenze(b.mindestens)} ist`;
+  if (b.ist) return `bei ${name} ${liste(b.ist)} gewählt wurde`;
+  if (b.nicht) return `bei ${name} nicht ${liste(b.nicht)} gewählt wurde`;
+  return `${name} beantwortet wurde`;
+}
+
+const platzhalterLesbar = {
+  produkt: 'Lieblingsprodukt', markt: 'Preise der Mitbewerber', lootlager: 'unser Preis', quellen: 'Quellen',
+  stand: 'Datum der Recherche', betrag: 'eingetippter Betrag', differenz: 'Differenz zu unserem Preis',
+};
+const lesbar = (text) => e(text).replace(/\{(\w+)\}/g, (ganz, name) => `<span class="platzhalter">${platzhalterLesbar[name] ?? name}</span>`);
+
+const artText = {
+  einfach: 'eine Antwort', mehrfach: 'mehrere Antworten', skala: 'Skala 1 bis 5', kontrolle: 'wer falsch tippt, wird aussortiert',
+  text: 'offen, freiwillig', zahl: 'Betrag zum Eintippen',
+};
+
+// Beispiele, wie die angepassten Texte bei echten Befragten aussehen
+const beispiele = [
+  { name: 'Lieblingsprodukt XXL-Mauspad, Budget 30 €', antworten: { zocken: 'Täglich', favorit: 'XXL-Mauspad', zahlung: 30, vergleich: 'Nein' } },
+  { name: 'Lieblingsprodukt Headset-Halter, Budget 20 €', antworten: { zocken: 'Täglich', favorit: 'Headset-Halter', zahlung: 20, vergleich: 'Nein' } },
+];
+
+function ablaufAnsicht() {
+  const oeffentlich = oeffentlicheFragen('nick');
+  const aktiv = fragen.filter((f) => !f.archiv);
+  const karten = aktiv.map((frage, i) => {
+    const regeln = [];
+    if (frage.wenn) regeln.push(`<li><strong>Kommt nur, wenn</strong> ${e(bedingungText(frage.wenn))}.</li>`);
+    if (frage.optionenAus) {
+      regeln.push(`<li><strong>Kommt nur, wenn</strong> bei ${e(nameVon(frage.optionenAus))} etwas Passendes gewählt wurde${frage.automatisch ? ', und zwar mindestens zwei. Bei genau einem wird es automatisch eingetragen und die Frage übersprungen' : ''}. Zur Auswahl stehen nur die dort gewählten Antworten.</li>`);
+    }
+    if (!frage.wenn && !frage.optionenAus) regeln.push('<li><strong>Kommt immer.</strong></li>');
+    for (const [option, b] of Object.entries(frage.optionWenn ?? {})) {
+      regeln.push(`<li><strong>Antwort „${e(option)}“ nur, wenn</strong> ${e(bedingungText(b))}.</li>`);
+    }
+    for (const t of frage.textWenn ?? []) {
+      regeln.push(`<li><strong>Anderer Text, wenn</strong> ${e(bedingungText(t.wenn))}: <q>${lesbar(t.text)}</q></li>`);
+    }
+    if (frage.betrag) regeln.push(`<li><strong>Sekundärforschung:</strong> Die Frage nennt die Preise der Mitbewerber zum Lieblingsprodukt (aus <code>sekundaer.js</code>) und unseren Preis, und rechnet mit dem eingetippten Betrag ${e(nameVon(frage.betrag))}.</li>`);
+    else if (frage.sekundaer) regeln.push(`<li><strong>Passt sich an:</strong> Die Frage nennt das Produkt, das bei ${e(nameVon(frage.sekundaer))} gewählt wurde.</li>`);
+    const pub = oeffentlich.find((f) => f.id === frage.id);
+    const bsp = pub?.platzhalter ? `<div class="beispiele">${beispiele.map((b) => `<p><span class="leise">${e(b.name)}:</span> ${e(frageText(pub, b.antworten))}${pub.hinweis ? ` <small>(${e(hinweisText(pub, b.antworten))})</small>` : ''}</p>`).join('')}</div>` : '';
+    return `<section class="karte frage">
+      <h2><span class="nr">${i + 1}</span>${lesbar(frage.vorlage ?? frage.text)}</h2>
+      <p class="leise">${e(kurzname(frage))} · ${artText[frage.typ] ?? frage.typ}</p>
+      <ul class="regeln">${regeln.join('')}</ul>
+      ${bsp}
+    </section>`;
+  }).join('');
+  return `<section class="karte">
+      <h2>So passt sich die Umfrage an</h2>
+      <p>Alle bekommen nur Fragen, die zu ihren bisherigen Antworten passen (Filterfragen). Wer nicht zockt, bekommt „Worauf spielst du?“ gar nicht. Wer kein Produkt will, bekommt keine Preisfragen. Der eingetippte Betrag fließt in die Leitfrage ein, und die Gründe passen zum Budget.</p>
+      <p class="leise">Die Regeln stehen in <code>fragen.js</code> und werden im Browser und auf dem Server von derselben Datei (<code>public/logik.js</code>) ausgewertet. Antworten, die nicht zum Weg einer Person passen, nimmt der Server nicht an. Diese Seite wird automatisch aus den Regeln erzeugt.</p>
+    </section>
+    <div class="fragen">${karten}</div>`;
+}
+
 function alleFragen({ zentrum, alleSaetze, saetze, zustand, filter }) {
   const a = auswerten(alleSaetze, saetze, zentrum);
   const karten = a.ergebnisse.filter((ergebnis) => !ergebnis.frage.pseudo).map((ergebnis, i) => {
     const { frage } = ergebnis;
-    const inhalt = frage.typ === 'text'
-      ? `<p><a class="textlink" href="${adresse(zentrum, 'texte', zustand)}">${ergebnis.n} offene ${ergebnis.n === 1 ? 'Antwort' : 'Antworten'} lesen →</a></p>`
-      : frageBalken(ergebnis);
+    let inhalt;
+    if (frage.typ === 'text') inhalt = `<p><a class="textlink" href="${adresse(zentrum, 'texte', zustand)}">${ergebnis.n} offene ${ergebnis.n === 1 ? 'Antwort' : 'Antworten'} lesen →</a></p>`;
+    else if (frage.typ === 'zahl') inhalt = betragTabelle(ergebnis);
+    else inhalt = frageBalken(ergebnis);
     return `<section class="karte frage" id="frage-${e(frage.id)}">
       <h2><span class="nr">${i + 1}</span>${e(frage.text)}</h2>
       <p class="leise">${frageInfo(ergebnis)}</p>
@@ -265,7 +357,7 @@ function alleFragen({ zentrum, alleSaetze, saetze, zustand, filter }) {
 function vergleich({ zentrum, saetze, zustand, abfrage }) {
   const waehlbar = fragenFuer(zentrum).filter((f) => istGeschlossen(f) && f.typ !== 'kontrolle');
   const finde = (id, ersatz) => waehlbar.find((f) => f.id === id) ?? waehlbar.find((f) => f.id === ersatz) ?? waehlbar[0];
-  const frageA = finde(abfrage.get('a'), 'preis');
+  const frageA = finde(abfrage.get('a'), 'vergleich');
   let frageB = finde(abfrage.get('b'), zentrum.team ? 'version' : 'alter');
   if (frageB === frageA) frageB = waehlbar.find((f) => f !== frageA) ?? frageA;
 
@@ -368,7 +460,7 @@ function einzelne({ zentrum, saetze }) {
   const gezeigt = nummeriert.slice(0, HOECHSTENS);
   const zelle = (s, f) => {
     const w = wert(s, f);
-    const text = Array.isArray(w) ? w.join(', ') : (w ?? '');
+    const text = Array.isArray(w) ? w.join(', ') : f.typ === 'zahl' && Number.isFinite(w) ? euroFormat.format(w) : (w ?? '');
     if (text === '') return '<td class="leise">–</td>';
     return f.typ === 'text' ? `<td class="lang">${e(text)}</td>` : `<td>${e(text)}</td>`;
   };
@@ -438,6 +530,7 @@ export function zentrumSeite({ zentrum, ansicht, alleSaetze, abfrage, basisUrl, 
   switch (ansicht) {
     case '': inhalt = uebersicht(daten); leiste = mitFilter(); break;
     case 'fragen': inhalt = alleFragen(daten); leiste = mitFilter(); break;
+    case 'ablauf': inhalt = ablaufAnsicht(); untertitel = 'Welche Frage wer bekommt und wie sich die Texte anpassen'; break;
     case 'vergleich':
       inhalt = vergleich(daten);
       leiste = mitFilter({ a: abfrage.get('a') ?? '', b: abfrage.get('b') ?? '' });

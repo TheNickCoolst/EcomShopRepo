@@ -6,8 +6,27 @@
 //   { frage: 'zocken', ist: ['Nie'] }          Antwort (oder bei Mehrfachauswahl eine der Antworten) ist eine von diesen
 //   { frage: 'zocken', nicht: ['Nie'] }        Frage beantwortet und keine der Antworten ist eine von diesen
 //   { frage: 'favorit', beantwortet: true }    Frage wurde gestellt und beantwortet
+//   { frage: 'design', kleiner: 3 }            Zahl (oder Skala) ist kleiner als 3
+//   { frage: 'zahlung', mindestens: 3 }        Zahl ist mindestens 3
+//   Statt einer festen Zahl geht auch ein Preis je Produkt:
+//   { frage: 'zahlung', kleiner: { je: 'favorit', werte: { 'XXL-Mauspad': 24.99, … } } }
+//   = der eingetippte Betrag ist kleiner als unser Preis für das Produkt, das bei "favorit" gewählt wurde
 //   { eine: [ ... ] }  /  { alle: [ ... ] }    oder / und
 // Eine Frage, die übersprungen wurde, zählt immer als "nicht erfüllt".
+
+// Betrag in Euro, wie man ihn liest: "25 €", "24,99 €"
+export function euro(zahl) {
+  return new Intl.NumberFormat('de-DE', {
+    style: 'currency', currency: 'EUR', minimumFractionDigits: Number.isInteger(zahl) ? 0 : 2,
+  }).format(zahl);
+}
+
+// Grenze einer Bedingung: feste Zahl oder Preis des Produkts, das bei einer anderen Frage gewählt wurde
+function grenzeVon(grenze, antworten) {
+  if (typeof grenze === 'number') return grenze;
+  const zahl = grenze?.werte?.[antworten[grenze.je]];
+  return typeof zahl === 'number' ? zahl : null;
+}
 
 export function erfuellt(bedingung, antworten) {
   if (!bedingung) return true;
@@ -16,6 +35,11 @@ export function erfuellt(bedingung, antworten) {
   const wert = antworten[bedingung.frage];
   const liste = Array.isArray(wert) ? wert : wert == null || wert === '' ? [] : [wert];
   if (liste.length === 0) return false;
+  if (bedingung.kleiner != null || bedingung.mindestens != null) {
+    const grenze = grenzeVon(bedingung.kleiner ?? bedingung.mindestens, antworten);
+    if (typeof wert !== 'number' || grenze == null) return false;
+    return bedingung.kleiner != null ? wert < grenze : wert >= grenze;
+  }
   if (bedingung.ist) return liste.some((w) => bedingung.ist.includes(w));
   if (bedingung.nicht) return !liste.some((w) => bedingung.nicht.includes(w));
   return true;
@@ -58,6 +82,13 @@ export function wertPruefen(frage, wert, optionen) {
     }
     case 'skala':
       return Number.isInteger(wert) && wert >= 1 && wert <= 5 ? { wert } : { fehler: 'fehlt' };
+    case 'zahl': {
+      // Betrag in Euro, auf Cent gerundet, zwischen min und max
+      if (typeof wert !== 'number' || !Number.isFinite(wert)) return { fehler: 'fehlt' };
+      const betrag = Math.round(wert * 100) / 100;
+      if (betrag < (frage.min ?? 0) || betrag > (frage.max ?? 1000)) return { fehler: 'liegt außerhalb des erlaubten Bereichs' };
+      return { wert: betrag };
+    }
     case 'text':
       return { wert: typeof wert === 'string' ? wert.trim().slice(0, frage.maxLaenge ?? 500) : '' };
     default:
@@ -75,6 +106,7 @@ export function durchlaufen(fragen, eingabe = {}) {
   const ablauf = [];
   const probleme = [];
   for (const frage of fragen) {
+    if (frage.archiv) continue; // nur noch für alte Antworten im Auswertungszentrum
     if (frage.wenn && !erfuellt(frage.wenn, antworten)) continue;
     const optionen = sichtbareOptionen(frage, antworten);
     if (frage.optionen && optionen.length === 0) continue;
@@ -94,10 +126,18 @@ export function durchlaufen(fragen, eingabe = {}) {
 //   textWenn     [{ wenn: Bedingung, text }]: der erste passende Text ersetzt den normalen
 //   platzhalter  { frage, werte: { Antwort: { markt: '…', … } } }: füllt {markt} usw. passend zur Antwort
 //                auf die genannte Frage (so kommen die Preise der Sekundärforschung zum Lieblingsprodukt in die Frage)
+//                Mit betrag: 'zahlung' gibt es zusätzlich {betrag} (der eingetippte Betrag) und
+//                {differenz} (Abstand zwischen diesem Betrag und unserem Preis, Feld "preisWert")
 function fuellen(text, frage, antworten) {
   if (!text || !frage.platzhalter) return text;
-  const werte = frage.platzhalter.werte[antworten[frage.platzhalter.frage]] ?? {};
-  return text.replace(/\{(\w+)\}/g, (ganz, name) => werte[name] ?? ganz);
+  const { platzhalter } = frage;
+  const werte = { ...(platzhalter.werte[antworten[platzhalter.frage]] ?? {}) };
+  const betrag = antworten[platzhalter.betrag];
+  if (typeof betrag === 'number') {
+    werte.betrag = euro(betrag);
+    if (typeof werte.preisWert === 'number') werte.differenz = euro(Math.round(Math.abs(werte.preisWert - betrag) * 100) / 100);
+  }
+  return text.replace(/\{(\w+)\}/g, (ganz, name) => (typeof werte[name] === 'string' ? werte[name] : ganz));
 }
 
 export function frageText(frage, antworten) {

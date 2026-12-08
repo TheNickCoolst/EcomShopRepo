@@ -1,7 +1,7 @@
 // Umfrage im Browser: eine Frage pro Bildschirm, Antippen geht direkt weiter.
 // Welche Fragen kommen, hängt von den Antworten ab. Die Regeln stehen in fragen.js,
 // ausgewertet werden sie in logik.js, genau wie auf dem Server.
-import { durchlaufen, sichtbareOptionen, frageText, hinweisText } from '/logik.js';
+import { durchlaufen, sichtbareOptionen, frageText, hinweisText, wertPruefen } from '/logik.js';
 
 const SCHON_DABEI = 'lootlager-umfrage-erledigt';
 // Welche Version der Umfrage das ist (nick, noah, luca), steht im <html>-Tag.
@@ -16,8 +16,24 @@ let startZeit = 0;
 // Alles, was angetippt wurde. Was nach einer geänderten Antwort nicht mehr passt, filtert durchlaufen() heraus.
 const antworten = {};
 
+// Manche Fragen beziehen sich auf frühere Antworten (Lieblingsprodukt, eingetippter Betrag).
+// Hier steht, worauf sich eine Antwort bezog, als sie gegeben wurde. Ändert sich das später
+// (z. B. anderes Lieblingsprodukt nach "Zurück"), gilt die Antwort nicht mehr und wird neu gefragt.
+const bezugBeim = {};
+const bezugVon = (frage, bisher) => (frage.platzhalter
+  ? JSON.stringify([bisher[frage.platzhalter.frage] ?? null, bisher[frage.platzhalter.betrag] ?? null])
+  : '');
+
 // Der Weg durch die Umfrage, so wie er mit den bisherigen Antworten aussieht.
-const stand = () => durchlaufen(fragen, antworten);
+function stand() {
+  for (let runde = 0; runde < 5; runde += 1) {
+    const ergebnis = durchlaufen(fragen, antworten);
+    const veraltet = ergebnis.ablauf.filter((f) => f.id in antworten && (bezugBeim[f.id] ?? '') !== bezugVon(f, ergebnis.antworten));
+    if (veraltet.length === 0) return ergebnis;
+    for (const f of veraltet) delete antworten[f.id];
+  }
+  return durchlaufen(fragen, antworten);
+}
 
 function speicherLesen(schluessel) {
   try { return localStorage.getItem(schluessel); } catch { return null; }
@@ -41,6 +57,12 @@ function taste(nummer) {
   const t = el('span', 'taste', String(nummer));
   t.setAttribute('aria-hidden', 'true');
   return t;
+}
+
+// Liest einen eingetippten Betrag: "25", "24,99", "24.99 €". Gibt eine Zahl zurück oder null.
+function betragLesen(text) {
+  const sauber = String(text).replace(/€|\s/g, '').replace(',', '.');
+  return /^\d{1,4}(\.\d{1,2})?$/.test(sauber) ? Number(sauber) : null;
 }
 
 function knopf(text, klasse = 'knopf') {
@@ -91,6 +113,11 @@ function frageZeigen() {
   aktuelle = frage.id;
   const letzte = schritt === ablauf.length - 1;
   const optionen = sichtbareOptionen(frage, bisher);
+  const bezug = bezugVon(frage, bisher);
+  const setzen = (wert) => {
+    antworten[frage.id] = wert;
+    bezugBeim[frage.id] = bezug;
+  };
   const karte = el('section', 'karte');
 
   // Fortschritt. Wie viele Fragen noch kommen, hängt von den Antworten ab. Deshalb steht keine Gesamtzahl da,
@@ -129,7 +156,7 @@ function frageZeigen() {
       b.append(taste(nr + 1));
       b.setAttribute('aria-pressed', String(bisher[frage.id] === option));
       b.addEventListener('click', () => {
-        antworten[frage.id] = option;
+        setzen(option);
         liste.querySelectorAll('.option').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
         liste.classList.add('gesperrt');
         setTimeout(weiter, 220);
@@ -143,7 +170,7 @@ function frageZeigen() {
     const gewaehlt = new Set(bisher[frage.id] || []);
     const liste = el('div', 'optionen');
     const aktualisieren = () => {
-      antworten[frage.id] = optionen.filter((o) => gewaehlt.has(o));
+      setzen(optionen.filter((o) => gewaehlt.has(o)));
       liste.querySelectorAll('.option').forEach((o) => o.setAttribute('aria-pressed', String(gewaehlt.has(o.dataset.wert))));
       fertigKnopf.disabled = gewaehlt.size === 0;
     };
@@ -177,7 +204,7 @@ function frageZeigen() {
       if (stufe === 1) b.setAttribute('aria-label', `1, ${frage.min}`);
       if (stufe === 5) b.setAttribute('aria-label', `5, ${frage.max}`);
       b.addEventListener('click', () => {
-        antworten[frage.id] = stufe;
+        setzen(stufe);
         reihe.querySelectorAll('.option').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
         reihe.classList.add('gesperrt');
         setTimeout(weiter, 220);
@@ -200,12 +227,47 @@ function frageZeigen() {
     feld.value = antworten[frage.id] || '';
     const rest = el('p', 'zeichen', '');
     const zaehlen = () => {
-      antworten[frage.id] = feld.value;
+      setzen(feld.value);
       rest.textContent = `${feld.value.length} / ${max} Zeichen`;
     };
     feld.addEventListener('input', zaehlen);
     zaehlen();
     karte.append(feld, rest, fertigKnopf);
+  }
+
+  if (frage.typ === 'zahl') {
+    const zeile = el('div', 'betrag');
+    const feld = el('input', 'betrag__feld');
+    feld.type = 'text';
+    feld.inputMode = 'decimal';
+    feld.autocomplete = 'off';
+    feld.enterKeyHint = letzte ? 'send' : 'next';
+    feld.placeholder = '0';
+    feld.setAttribute('aria-label', `${titel.textContent} (Betrag in Euro)`);
+    if (typeof bisher[frage.id] === 'number') feld.value = String(bisher[frage.id]).replace('.', ',');
+    zeile.append(feld, el('span', 'betrag__einheit', '€'));
+    const meldung = el('p', 'betrag__meldung', '');
+    meldung.setAttribute('aria-live', 'polite');
+    const pruefen = (laut) => {
+      const zahl = betragLesen(feld.value);
+      const ok = zahl != null && !wertPruefen(frage, zahl, []).fehler;
+      if (ok) setzen(zahl);
+      else delete antworten[frage.id];
+      fertigKnopf.disabled = !ok;
+      meldung.textContent = laut && feld.value.trim() && !ok ? `Bitte nur einen Betrag zwischen ${frage.min ?? 0} und ${frage.max ?? 1000} € eintippen, z. B. 20 oder 19,99.` : '';
+      return ok;
+    };
+    feld.addEventListener('input', () => pruefen(false));
+    feld.addEventListener('blur', () => pruefen(true));
+    feld.addEventListener('keydown', (ereignis) => {
+      if (ereignis.key !== 'Enter') return;
+      ereignis.preventDefault();
+      if (pruefen(true)) weiter();
+    });
+    karte.append(zeile, meldung, fertigKnopf);
+    pruefen(false);
+    // Am PC gleich ins Feld springen. Am Handy nicht, sonst verdeckt die Tastatur die Frage.
+    if (window.matchMedia?.('(pointer: fine)').matches) setTimeout(() => feld.focus({ preventScroll: true }), 0);
   }
 
   // Wer mit "Zurück" auf eine schon beantwortete Frage kommt, kann auch ohne neues Antippen weiter

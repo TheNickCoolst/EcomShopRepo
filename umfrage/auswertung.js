@@ -50,8 +50,10 @@ export function fragenFuer(zentrum) {
   return zentrum.team ? [versionsFrage, ...fragen] : fragen;
 }
 
-// Fragen mit festen Antworten (alles außer der offenen Frage). Nur die kann man filtern und vergleichen.
-export const istGeschlossen = (frage) => frage.typ !== 'text';
+// Fragen mit festen Antworten (nicht die offenen Fragen und nicht die Beträge). Nur die kann man filtern und vergleichen.
+export const istGeschlossen = (frage) => frage.typ !== 'text' && frage.typ !== 'zahl';
+
+export const euroFormat = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
 
 export function wert(satz, frage) {
   if (frage.pseudo) return versionen.find((v) => v.id === satz.version)?.name ?? null;
@@ -74,6 +76,7 @@ export function hatAntwort(satz, frage) {
   const w = wert(satz, frage);
   if (Array.isArray(w)) return w.length > 0;
   if (frage.typ === 'skala') return Number.isInteger(w);
+  if (frage.typ === 'zahl') return Number.isFinite(w);
   return w != null && w !== '';
 }
 
@@ -102,6 +105,7 @@ export function frageAuswerten(saetze, frage) {
       .filter((t) => typeof t.text === 'string' && t.text.trim() !== '');
     return { frage, texte, n: texte.length };
   }
+  if (frage.typ === 'zahl') return betraegeAuswerten(saetze, frage);
   const beantwortet = saetze.filter((s) => hatAntwort(s, frage));
   const zeilen = optionenVon(frage).map((option) => ({
     option,
@@ -113,6 +117,31 @@ export function frageAuswerten(saetze, frage) {
     ergebnis.schnitt = zahlen.length ? zahlen.reduce((a, b) => a + b, 0) / zahlen.length : null;
   }
   return ergebnis;
+}
+
+// Eingetippte Beträge. Mit "preise" (je Produkt unser Preis) wird nach dem Produkt aufgeteilt,
+// denn 20 € für einen Skin heißen etwas anderes als 20 € für ein LED-Schild.
+function betraegeAuswerten(saetze, frage) {
+  const beantwortet = saetze.filter((s) => hatAntwort(s, frage));
+  const kennzahlen = (gruppe, preis) => {
+    const zahlen = gruppe.map((s) => wert(s, frage));
+    return {
+      n: zahlen.length,
+      median: median(zahlen),
+      schnitt: zahlen.length ? zahlen.reduce((a, b) => a + b, 0) / zahlen.length : null,
+      min: zahlen.length ? Math.min(...zahlen) : null,
+      max: zahlen.length ? Math.max(...zahlen) : null,
+      preis,
+      abPreis: preis == null ? null : zahlen.filter((z) => z >= preis).length,
+    };
+  };
+  const gruppen = frage.preise
+    ? Object.entries(frage.preise.werte).map(([produkt, preis]) => ({
+      produkt, ...kennzahlen(beantwortet.filter((s) => s.antworten?.[frage.preise.je] === produkt), preis),
+    }))
+    : [];
+  const abPreis = gruppen.reduce((summe, g) => summe + (g.abPreis ?? 0), 0);
+  return { ...kennzahlen(beantwortet, null), frage, gruppen, abPreis };
 }
 
 // Kennzahlen und alle Fragen. "alleSaetze" = alles im Zentrum, "saetze" = was nach Filter gezählt wird.
@@ -237,19 +266,14 @@ export function kernaussagen(a) {
     });
   }
 
-  // Preisfragen: Jeder bekam nur die Frage zu seinem Lieblingsprodukt. Zusammengezählt wird,
-  // wer die Preisspanne mit unserem Preis oder eine höhere gewählt hat ("unsereSpanne" in fragen.js).
-  let zahlen = 0;
-  let gefragt = 0;
-  for (const ergebnis of a.ergebnisse.filter((x) => x.frage.unsereSpanne && x.n > 0)) {
-    const ab = optionenVon(ergebnis.frage).indexOf(ergebnis.frage.unsereSpanne);
-    zahlen += ergebnis.zeilen.slice(ab).reduce((summe, z) => summe + z.anzahl, 0);
-    gefragt += ergebnis.n;
-  }
-  if (gefragt > 0) {
+  // Zahlungsbereitschaft: eingetippter Höchstbetrag für das Lieblingsprodukt, verglichen mit unserem Preis
+  const zahlung = finde('zahlung');
+  if (zahlung?.gruppen?.length) {
+    const beliebt = [...zahlung.gruppen].sort((x, y) => y.n - x.n)[0];
     aussagen.push({
-      wert: prozent.format(zahlen / gefragt),
-      text: `würden für ihr Lieblingsprodukt so viel zahlen, wie wir verlangen, oder mehr (Preisspanne mit unserem Preis oder höher, ${gefragt} Befragte).`,
+      wert: prozent.format(zahlung.abPreis / zahlung.n),
+      text: `würden für ihr Lieblingsprodukt mindestens unseren Preis zahlen (eingetippter Höchstbetrag, ${zahlung.n} Befragte). `
+        + `Beim häufigsten Lieblingsprodukt ${beliebt.produkt} liegt der Median bei ${euroFormat.format(beliebt.median)}, unser Preis bei ${euroFormat.format(beliebt.preis)}.`,
     });
   }
 
@@ -283,6 +307,7 @@ export function alsCsv(alleSaetze) {
     s.gueltig ? 'ja' : 'nein',
     ...fragen.map((f) => {
       const w = s.antworten?.[f.id];
+      if (f.typ === 'zahl' && Number.isFinite(w)) return String(w).replace('.', ','); // Komma für Excel (deutsch)
       return Array.isArray(w) ? w.join(', ') : w;
     }),
   ]);
