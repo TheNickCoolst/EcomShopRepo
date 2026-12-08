@@ -191,6 +191,7 @@ export function kreuztabelle(saetze, frageA, frageB) {
 
 // Kernaussagen für die Präsentation. Jede Aussage gibt es nur, wenn die passende Frage
 // noch so in fragen.js steht. Fehlt sie, fällt die Aussage einfach weg.
+// Manche Fragen bekommt nur ein Teil der Befragten (Filterfragen). Dann sagt der Text, auf wen sich die Zahl bezieht.
 export function kernaussagen(a) {
   const finde = (id) => a.ergebnisse.find((e) => e.frage.id === id && e.n > 0);
   const anteil = (ergebnis, optionen) => {
@@ -201,12 +202,14 @@ export function kernaussagen(a) {
   const aussagen = [];
 
   // Leitfrage: Ist es sinnvoll, den Onlineshop so einzurichten?
+  // Gefragt wird nur, wer mindestens eins unserer Produkte will. Deshalb zusätzlich: auf alle Befragten gerechnet.
   const vergleich = finde('vergleich');
   const kaufen = vergleich && anteil(vergleich, ['Ja, sicher', 'Eher ja']);
   if (kaufen != null) {
+    const aufAlle = a.gezaehlt ? (kaufen * vergleich.n) / a.gezaehlt : kaufen;
     aussagen.push({
       wert: prozent.format(kaufen),
-      text: 'würden bei LootLager bestellen, wenn sie unseren Preis mit den Spezial-Shops vergleichen (sicher oder eher ja). Das beantwortet unsere Leitfrage.',
+      text: `von ${vergleich.n} Befragten, die eins unserer Produkte wollen, würden bei LootLager bestellen, nachdem sie unseren Preis mit den Preisen der Mitbewerber verglichen haben (sicher oder eher ja). Auf alle ${a.gezaehlt} Befragten gerechnet: ${prozent.format(aufAlle)}. Das beantwortet unsere Leitfrage.`,
     });
   }
 
@@ -230,17 +233,28 @@ export function kernaussagen(a) {
   if (designWichtig != null) {
     aussagen.push({
       wert: prozent.format(designWichtig),
-      text: `ist ein eigenes Design wichtig (4 oder 5 von 5). Durchschnitt: ${komma.format(design.schnitt)}.`,
+      text: `der Befragten, die zocken, ist ein eigenes Design wichtig (4 oder 5 von 5). Durchschnitt: ${komma.format(design.schnitt)}.`,
     });
   }
 
-  const preis = finde('preis');
-  const mehrAls25 = preis && anteil(preis, ['26–35 €', 'mehr als 35 €']);
-  if (mehrAls25 != null) {
-    aussagen.push({ wert: prozent.format(mehrAls25), text: 'würden für ein XXL-Mauspad mit eigenem Design mehr als 25 € zahlen.' });
+  // Preisfragen: Jeder bekam nur die Frage zu seinem Lieblingsprodukt. Zusammengezählt wird,
+  // wer die Preisspanne mit unserem Preis oder eine höhere gewählt hat ("unsereSpanne" in fragen.js).
+  let zahlen = 0;
+  let gefragt = 0;
+  for (const ergebnis of a.ergebnisse.filter((x) => x.frage.unsereSpanne && x.n > 0)) {
+    const ab = optionenVon(ergebnis.frage).indexOf(ergebnis.frage.unsereSpanne);
+    zahlen += ergebnis.zeilen.slice(ab).reduce((summe, z) => summe + z.anzahl, 0);
+    gefragt += ergebnis.n;
+  }
+  if (gefragt > 0) {
+    aussagen.push({
+      wert: prozent.format(zahlen / gefragt),
+      text: `würden für ihr Lieblingsprodukt so viel zahlen, wie wir verlangen, oder mehr (Preisspanne mit unserem Preis oder höher, ${gefragt} Befragte).`,
+    });
   }
 
   for (const [id, satz] of [
+    ['hindernis', (t) => `derer, die eher nicht bei uns bestellen würden, nennen als Hauptgrund: ${t}.`],
     ['kaufgrund', (t) => `ist „${t}“ beim Kauf am wichtigsten. Damit sollten wir werben.`],
     ['kaufort', (t) => `kaufen Gaming-Zubehör meistens hier: ${t}. Das ist unser stärkster Mitbewerber.`],
     ['kanal', (t) => `würden über ${t} von einem neuen Shop erfahren. Dort lohnt sich Werbung.`],

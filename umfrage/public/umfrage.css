@@ -95,6 +95,8 @@ body:not([data-zustand="start"]) .buehne__inhalt { display: none; }
 
 .kleingedruckt { font-size: 0.85rem; color: var(--text-leise); }
 .hinweis { color: var(--text-leise); margin-top: -8px; }
+.hinweis--quelle { font-size: 0.85rem; }
+.frage--lang { font-size: clamp(1.1rem, 4.2vw, 1.4rem); }
 .fehler { color: var(--rot); font-weight: 600; }
 .gross { font-size: 3rem; line-height: 1; }
 

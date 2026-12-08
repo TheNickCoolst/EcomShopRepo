@@ -1,6 +1,8 @@
 // Sekundärforschung: Daten, die es schon gibt.
 // Preise, Angebote und Bewertungen (Reaktionen) der Mitbewerber, dazu Einkaufspreise (EK).
-// Angezeigt wird das alles im Auswertungszentrum unter "Sekundärforschung".
+// Im Auswertungszentrum wird das nicht angezeigt. In der Umfrage selbst steckt es aber drin:
+// Bei der Frage „Würdest du bei uns bestellen?“ sieht jeder den Preisvergleich zu dem Produkt,
+// das er als Erstes kaufen würde (Feld "umfrage" bei jedem Produkt, siehe unten).
 //
 // WICHTIG: Alle Werte stammen aus Suchergebnissen vom 17.11.2026. Die Shop-Seiten selbst
 // konnten bei der Recherche nicht geöffnet werden. Jeden Wert, den ihr in der Präsentation zeigt,
@@ -11,6 +13,12 @@
 //   preisText     so, wie der Preis gefunden wurde (z. B. "ab 14,95 €")
 //   eigenesDesign true = der Kunde kann sein eigenes Design bekommen (direkter Mitbewerber)
 //   bewertung     Sterne und Anzahl der Bewertungen, falls gefunden
+//
+// Feld "umfrage" bei einem Produkt (daraus baut fragen.js den Preisvergleich in der Umfrage):
+//   markt      was die Mitbewerber verlangen, als Satz. Die Zahlen kommen aus den Mitbewerbern darüber
+//   lootlager  unser Angebot als Satz, {preis} wird durch unserPreis ersetzt
+//   quellen    welche Mitbewerber das sind (Namen wie bei "anbieter"). Steht klein unter der Frage
+// Ändert ihr hier einen Preis, ändert sich die Frage in der Umfrage mit.
 
 export const stand = '17.11.2026';
 
@@ -26,8 +34,11 @@ export const produkte = [
     unserPreis: 24.99,
     unserAngebot: '900 × 400 mm, mit eigenem Motiv',
     umfrageOption: 'XXL-Mauspad',
-    preisFrage: 'preis',
-    kaufFrage: 'vergleich',
+    umfrage: {
+      markt: 'Ein XXL-Mauspad mit eigenem Design kostet in Spezial-Shops ca. 40 bis 50 €',
+      lootlager: 'Bei LootLager kostet es {preis}',
+      quellen: ['propads.gg', 'Sunnywall', 'SETUPKING', 'Deskyou'],
+    },
     mitbewerber: [
       { anbieter: 'propads.gg', produkt: 'Custom Mousepad XXL 900 × 400 mm', preis: 49.99, eigenesDesign: true, angebot: 'Dicke, Rand und Oberfläche wählbar, Produktion 2–3 Tage, Versand gratis ab 55 €', bewertung: '411 Bewertungen, ca. 95 % davon 5 Sterne', quelle: 'https://www.propads.gg/en/products/custom-mousepad-xxl-900x400mm' },
       { anbieter: 'Sunnywall', produkt: 'Gaming-Mauspad XXL selbst gestalten, 90 × 40 cm', preis: 49.95, eigenesDesign: true, angebot: 'eigenes Foto oder Logo, genähter Rand, Lieferzeit 1–3 Werktage, zzgl. Versand', bewertung: '4,4 von 5 (5 Bewertungen)', quelle: 'https://www.sunnywall.de/custom-xxl-mauspad-90x40.html' },
@@ -52,6 +63,11 @@ export const produkte = [
     unserPreis: 14.99,
     unserAngebot: 'für PS5, Xbox und Switch',
     umfrageOption: 'Controller-Skin',
+    umfrage: {
+      markt: 'Ein Controller-Skin mit eigenem Design kostet in anderen Shops ca. 10 bis 15 €',
+      lootlager: 'Bei LootLager kostet er {preis}',
+      quellen: ['DeinDesign', 'Skins4u'],
+    },
     mitbewerber: [
       { anbieter: 'DeinDesign', produkt: 'Folie für PS5- oder Xbox-Controller selbst gestalten', preis: 14.95, preisText: 'ab 14,95 €', eigenesDesign: true, angebot: 'eigenes Foto im Online-Designer, Versand 3,95 bis 4,95 €, Lieferung 4–6 Werktage', quelle: 'https://www.deindesign.de/de/folien-fuer-spielekonsolen/microsoft-xbox-series-x-controller/selbst-gestalten' },
       { anbieter: 'Skins4u', produkt: 'PS5-Controller-Skin selbst gestalten', preis: 12.95, eigenesDesign: true, angebot: 'Bild und Text im Konfigurator, fertige Designs 9,95 €. Im Suchergebnis als ausverkauft markiert', quelle: 'https://aufkleber.skins4u.de/products/playstation-5-ps5-controller-skin-individueller-aufkleber-selbst-gestalten-personalisiert' },
@@ -74,6 +90,11 @@ export const produkte = [
     unserPreis: 19.99,
     unserAngebot: '4 Tasten mit Gamertag oder Logo',
     umfrageOption: 'Custom Keycaps',
+    umfrage: {
+      markt: 'Keycaps mit eigenem Design gibt es meist nur als ganzes Set, für ca. 65 bis 100 US-$',
+      lootlager: 'Bei LootLager bekommst du 4 Tasten mit deinem Gamertag oder Logo für {preis}',
+      quellen: ['YUZU Keycaps', 'Thockfactory (Nürnberg)'],
+    },
     mitbewerber: [
       { anbieter: 'Krome Keycaps (UK)', produkt: 'Einzelne Taste mit eigenem Text oder Bild', preis: null, preisText: '3,00 £ pro Taste', eigenesDesign: true, angebot: 'nur Einzeltasten, Versand aus Großbritannien', quelle: 'https://www.kromekeycaps.com/products/create-your-own-custom-xda-text-keycap' },
       { anbieter: 'YUZU Keycaps', produkt: 'Custom Keycaps, eigenes Set gestalten', preis: null, preisText: '0,75 bis 1,10 US-$ pro Taste', eigenesDesign: true, angebot: 'jede Taste einzeln gestaltbar, ein 65-%-Set kostet ca. 64 US-$', quelle: 'https://yuzukeycaps.com/custom-keycaps' },
@@ -94,6 +115,11 @@ export const produkte = [
     unserPreis: 49.99,
     unserAngebot: 'Neon-Schriftzug mit deinem Namen',
     umfrageOption: 'LED-Schild mit Namen',
+    umfrage: {
+      markt: 'Gravierte LED-Schilder mit Namen kosten ca. 20 bis 40 €, echte Neon-Schriftzüge ab ca. 200 €',
+      lootlager: 'Bei LootLager bekommst du einen echten Neon-Schriftzug mit deinem Namen für {preis}',
+      quellen: ['Amazon (Namofactur)', 'Amazon (soulglass)', 'Rosezo', 'NEON EVERGLOW', 'BeMyNeon'],
+    },
     mitbewerber: [
       { anbieter: 'Amazon (Namofactur)', produkt: 'Personalisiertes Gamer-LED-Schild mit Namen', preis: 19.99, eigenesDesign: true, angebot: 'Namensgravur. Kritik in Bewertungen: wackelig, dünnes Material', bewertung: '4,4 von 5 (635 Bewertungen)', quelle: 'https://www.amazon.de/Personalisiertes-Jugendzimmer-Leuchtschild-Zockerzimmer-Schreibtisch/dp/B0BFRBS19R' },
       { anbieter: 'Amazon (Optechvisual)', produkt: 'Personalisierte LED-Gaming-Lampe mit Namen', preis: 19.99, eigenesDesign: true, angebot: 'Acrylglas, 16 Farben, dimmbar', bewertung: '5,0 von 5 (ca. 6 Bewertungen)', quelle: 'https://www.amazon.de/Optechvisual-Personalisierte-Gaming-geschenk-Tischlampe/dp/B0CVS5DJ8T' },
@@ -115,6 +141,11 @@ export const produkte = [
     unserPreis: 29.99,
     unserAngebot: 'mit graviertem Gamertag',
     umfrageOption: 'Headset-Halter',
+    umfrage: {
+      markt: 'Ein Headset-Halter mit Gravur kostet in anderen Shops ca. 18 bis 25 €',
+      lootlager: 'Bei LootLager kostet er mit deinem Gamertag {preis}',
+      quellen: ['Amazon (YuanDian)', 'LUMIQY'],
+    },
     mitbewerber: [
       { anbieter: 'Amazon (YuanDian)', produkt: 'Personalisierter Kopfhörerständer mit RGB-Licht', preis: 24.99, preisText: 'ab 24,99 €', eigenesDesign: true, angebot: 'Gravur mit Namen oder Gamertag, Listenpreis 34,98 €', bewertung: '4,4 von 5', quelle: 'https://www.amazon.de/YuanDian-personalisierte-Kopfh%C3%B6rer-Schreibtisch-Gaming-Headset-Halter-Kundenspezifisch/dp/B0BJJ7VTP6' },
       { anbieter: 'LUMIQY', produkt: 'Holz-Ständer für 2 Controller und Headset', preis: 17.99, eigenesDesign: true, angebot: 'Lasergravur mit Gamertag oder Logo, Lieferzeit 2–3 Werktage', quelle: 'https://lumiqy.de/shop/holz-staender-fuer-2-controller-gamepads-und-headset-kopfhoerer-personalisierbar-individuelle-lasergravur/' },

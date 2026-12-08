@@ -2,7 +2,9 @@
 
 Unsere **Primärforschung**: eine kurze Online-Umfrage, die auf **Railway** läuft.
 
-- **13 Fragen, ca. 2 bis 3 Minuten** (Vorgabe: höchstens 3 Minuten)
+- **9 bis 15 Fragen, je nach Antworten, ca. 2 bis 3 Minuten** (Vorgabe: höchstens 3 Minuten)
+- **Fragen passen sich den Antworten an** (Filterfragen): Wer nicht zockt, bekommt „Worauf spielst du?“ gar nicht erst. Wer nur an der Konsole spielt, sieht kein Mauspad. Wer „Keins davon“ wählt, bekommt keine Preisfragen. Details unten bei „Wie sich die Fragen anpassen“
+- **Sekundärforschung steckt mit drin**: Bei der Leitfrage sieht jeder die Preise der Mitbewerber zu *seinem* Lieblingsprodukt (aus [`sekundaer.js`](sekundaer.js)), mit Quelle und Datum unter der Frage
 - fast nur **geschlossene Fragen** zum Antippen, **2 Kontrollfragen** („Bitte tippe auf Lila“ und „Wie viele Beine hat eine Katze?“) und **1 offene Frage** (freiwillig)
 - **handytauglich**: eine Frage pro Bildschirm, große Knöpfe, Fortschrittsbalken
 - **am PC genauso**: links die Bühne mit der Truhe, rechts die Frage. Mit den Zifferntasten wählt man eine Antwort, mit Enter geht es weiter
@@ -44,23 +46,33 @@ Oben auf den Seiten steht ein **Filter**: Damit zählt ihr nur Befragte mit eine
 
 ## Die Fragen
 
-| Nr | Frage | Art | Wozu? |
-|---|---|---|---|
-| 1 | Wie alt bist du? | eine Antwort | Passt die Zielgruppe 16–30? |
-| 2 | Wie oft zockst du? | eine Antwort | Wie aktiv sind die Befragten? |
-| 3 | Worauf spielst du? | mehrere | Welche Controller-Skins und Keycaps lohnen sich? |
-| 4 | Welche Produkte würdest du dir mit eigenem Design holen? | mehrere | Welche unserer 5 Produkte sind gefragt? |
-| 5 | Wie wichtig ist dir ein eigenes Design? | Skala 1–5 | Kommt unsere Geschäftsidee an? |
-| 6 | Wie viel würdest du für ein XXL-Mauspad mit eigenem Design zahlen? | eine Antwort | Passt unser Preis von 24,99 €? |
-| 7 | Spezial-Shops verlangen ca. 40 bis 50 €, LootLager 24,99 €. Würdest du bei uns bestellen? | eine Antwort | **Leitfrage**: Ist es sinnvoll, den Shop so einzurichten? Die Preise kommen aus der Sekundärforschung |
-| 8 | **Kontrollfrage 1**: Bitte tippe auf „Lila“ | eine Antwort | Wer falsch tippt, hat nicht gelesen und wird aussortiert |
-| 9 | Was ist dir beim Kauf am wichtigsten? | eine Antwort | Womit sollen wir werben? |
-| 10 | Wo kaufst du Gaming-Zubehör meistens? | mehrere | Wer sind unsere Mitbewerber? |
-| 11 | **Kontrollfrage 2**: Wie viele Beine hat eine Katze? | eine Antwort | Zweiter Check, wer bei einer der beiden falsch liegt, wird aussortiert |
-| 12 | Wo würdest du von einem neuen Gaming-Shop erfahren? | eine Antwort | Wo machen wir Werbung? |
-| 13 | Was müsste ein neuer Gaming-Shop bieten, damit du dort bestellst? | **offen**, freiwillig | Ideen, an die wir nicht gedacht haben |
+| Nr | Frage | Art | Wer bekommt sie? | Wozu? |
+|---|---|---|---|---|
+| 1 | Wie alt bist du? | eine Antwort | alle | Passt die Zielgruppe 16–30? |
+| 2 | Wie oft zockst du? | eine Antwort | alle | **Filterfrage**: Wie aktiv sind die Befragten? Bei „Nie“ fallen die Gamer-Fragen weg |
+| 3 | Worauf spielst du? | mehrere | nur wer zockt | Welche Produkte passen überhaupt? |
+| 4 | Welche Produkte würdest du dir mit eigenem Design holen? | mehrere | alle, aber nur passende Produkte: Mauspad und Keycaps nur mit PC, Controller-Skin nur mit Konsole. Wer nicht zockt, wird nach einem Geschenk gefragt | Welche unserer 5 Produkte sind gefragt? |
+| 5 | Welches davon würdest du dir als Erstes holen? | eine Antwort | nur wer 2 oder mehr Produkte gewählt hat. Bei genau einem wird es automatisch eingetragen | Lieblingsprodukt. Ab hier geht es nur noch um dieses Produkt |
+| 6 | Wie wichtig ist dir ein eigenes Design? | Skala 1–5 | nur wer zockt | Kommt unsere Geschäftsidee an? |
+| 7 | Wie viel würdest du für dein Lieblingsprodukt zahlen? | eine Antwort | nur wer ein Lieblingsprodukt hat, jeweils mit passenden Preisspannen (5 Fassungen: `preis`, `preis_skin`, `preis_keycaps`, `preis_led`, `preis_halter`) | Passt unser Preis? Kommt **vor** dem Preisvergleich, damit die Antwort unbeeinflusst ist |
+| 8 | Preisvergleich mit den Mitbewerbern, z. B. „Ein XXL-Mauspad mit eigenem Design kostet in Spezial-Shops ca. 40 bis 50 €. Bei LootLager kostet es 24,99 €. Würdest du bei uns bestellen?“ | eine Antwort | nur wer ein Lieblingsprodukt hat. Die Preise passen zum Lieblingsprodukt | **Leitfrage**: Ist es sinnvoll, den Shop so einzurichten? Die Preise kommen aus der Sekundärforschung |
+| 9 | Was hält dich am ehesten davon ab? | eine Antwort | nur wer bei 8 „Eher nicht“ oder „Nein“ gewählt hat | Woran müssen wir arbeiten? |
+| 10 | **Kontrollfrage 1**: Bitte tippe auf „Lila“ | eine Antwort | alle | Wer falsch tippt, hat nicht gelesen und wird aussortiert |
+| 11 | Wo kaufst du Gaming-Zubehör meistens? | mehrere | alle | Wer sind unsere Mitbewerber? |
+| 12 | Was ist dir beim Kauf am wichtigsten? | eine Antwort | alle. Wer noch nie Gaming-Zubehör gekauft hat, bekommt „Was wäre dir … am wichtigsten?“ | Womit sollen wir werben? |
+| 13 | **Kontrollfrage 2**: Wie viele Beine hat eine Katze? | eine Antwort | alle | Zweiter Check, wer bei einer der beiden falsch liegt, wird aussortiert |
+| 14 | Wo würdest du von einem neuen Gaming-Shop erfahren? | eine Antwort | alle | Wo machen wir Werbung? |
+| 15 | Was müsste ein neuer Gaming-Shop bieten, damit du dort bestellst? | **offen**, freiwillig | alle. Wer „Keins davon“ gewählt hat, wird nach einem Wunschprodukt gefragt | Ideen, an die wir nicht gedacht haben |
 
 Ändern könnt ihr die Fragen in [`fragen.js`](fragen.js). Umfrage und Auswertung passen sich automatisch an. **Wenn die Umfrage schon läuft, keine Antworttexte mehr ändern**, sonst passen die alten Antworten nicht mehr.
+
+### Wie sich die Fragen anpassen
+
+Die Regeln stehen in [`fragen.js`](fragen.js) direkt bei jeder Frage (`wenn`, `optionWenn`, `optionenAus`, `textWenn`, oben in der Datei erklärt). Ausgewertet werden sie in [`public/logik.js`](public/logik.js), und zwar **im Browser und auf dem Server mit derselben Datei**. Der Server prüft also jede Antwort nach denselben Regeln: Fehlt eine Frage, die jemand hätte bekommen müssen, lehnt er ab. Antworten auf Fragen, die jemand nach seinen Antworten gar nicht bekommen hätte, wirft er weg. Geht jemand mit „Zurück“ und ändert eine Antwort, passt sich der Rest an (z. B. verschwindet das Mauspad, wenn man den PC abwählt). Tippfehler in den Regeln fallen schon beim Start des Servers auf.
+
+Im Auswertungszentrum steht unter jeder Frage, wer sie bekommen hat („Gefragt: nur wer zockt“). **Wichtig für die Präsentation:** Bei diesen Fragen sind die Prozente auf die Befragten bezogen, die die Frage bekommen haben, nicht auf alle. Die Kernaussage zur Leitfrage nennt deshalb beide Zahlen.
+
+Antworten aus der ersten Fassung (ohne Anpassung) bleiben gültig und werden mitgezählt. Wer eine saubere Auswertung will, löscht vor dem Verteilen die alten Testantworten (siehe unten).
 
 ## Auf Railway online stellen (ca. 10 Minuten)
 
@@ -107,7 +119,8 @@ Dann im Browser öffnen: `http://localhost:8080` (Nick), `http://localhost:8081`
 |---|---|
 | [`fragen.js`](fragen.js) | alle Fragen und die Prüfung der Antworten |
 | [`versionen.js`](versionen.js) | die drei Versionen (Nick, Noah, Luca) |
-| [`sekundaer.js`](sekundaer.js) | die Daten der Sekundärforschung (nicht im Auswertungszentrum zu sehen) |
+| [`sekundaer.js`](sekundaer.js) | die Daten der Sekundärforschung. Nicht im Auswertungszentrum zu sehen, aber in der Umfrage: Feld `umfrage` je Produkt = Preisvergleich bei der Leitfrage |
+| [`public/logik.js`](public/logik.js) | welche Fragen und Antworten jemand sieht (läuft im Browser und auf dem Server) |
 | [`server.js`](server.js) | der Webserver: Umfrage ausliefern, Antworten speichern, Anmeldung im Auswertungszentrum |
 | [`auswertung.js`](auswertung.js) | zählt die Antworten aus und baut die CSV-Datei |
 | [`seiten.js`](seiten.js) | die Seiten des Auswertungszentrums |

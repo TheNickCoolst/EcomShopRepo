@@ -33,6 +33,8 @@ const ohneVolume = aufRailway && !process.env.RAILWAY_VOLUME_MOUNT_PATH && !proc
 const statisch = {
   '/umfrage.css': ['umfrage.css', 'text/css; charset=utf-8'],
   '/umfrage.js': ['umfrage.js', 'text/javascript; charset=utf-8'],
+  // Ablauf-Logik der Umfrage, wird auch vom Server selbst genutzt (fragen.js)
+  '/logik.js': ['logik.js', 'text/javascript; charset=utf-8'],
   '/zentrum.css': ['zentrum.css', 'text/css; charset=utf-8'],
   '/zentrum.js': ['zentrum.js', 'text/javascript; charset=utf-8'],
   '/logo-lootlager.png': ['logo-lootlager.png', 'image/png'],

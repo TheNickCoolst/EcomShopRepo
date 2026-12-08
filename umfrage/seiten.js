@@ -87,6 +87,7 @@ function frageInfo(ergebnis) {
   if (frage.typ === 'skala' && ergebnis.schnitt != null) teile.push(`Durchschnitt ${komma.format(ergebnis.schnitt)} von 5`);
   if (frage.typ === 'kontrolle') teile.push('Kontrollfrage: Wer falsch tippt, wird aussortiert');
   if (frage.typ === 'text') teile.push('freiwillig');
+  if (frage.gefragt) teile.push(`Gefragt: ${e(frage.gefragt)}`);
   return teile.join(' · ');
 }
 
@@ -270,6 +271,7 @@ function vergleich({ zentrum, saetze, zustand, abfrage }) {
 
   const auswahlFeld = (name, gewaehlt) => `<select name="${name}">${waehlbar.map((f) => `<option value="${e(f.id)}"${f === gewaehlt ? ' selected' : ''}>${e(kurzname(f))}</option>`).join('')}</select>`;
   const vorschlaege = [
+    ['vergleich', 'favorit'], ['vergleich', 'alter'], ['hindernis', 'favorit'], ['favorit', 'alter'],
     ['preis', 'alter'], ['produkte', 'plattform'], ['produkte', 'alter'], ['kanal', 'alter'], ['kaufgrund', 'zocken'],
     ...(zentrum.team ? [['alter', 'version'], ['produkte', 'version']] : []),
   ].filter(([x, y]) => waehlbar.some((f) => f.id === x) && waehlbar.some((f) => f.id === y))

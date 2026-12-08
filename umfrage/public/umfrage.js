@@ -1,5 +1,7 @@
 // Umfrage im Browser: eine Frage pro Bildschirm, Antippen geht direkt weiter.
-'use strict';
+// Welche Fragen kommen, hängt von den Antworten ab. Die Regeln stehen in fragen.js,
+// ausgewertet werden sie in logik.js, genau wie auf dem Server.
+import { durchlaufen, sichtbareOptionen, frageText, hinweisText } from '/logik.js';
 
 const SCHON_DABEI = 'lootlager-umfrage-erledigt';
 // Welche Version der Umfrage das ist (nick, noah, luca), steht im <html>-Tag.
@@ -9,9 +11,13 @@ const startKarte = document.getElementById('start');
 const losKnopf = document.getElementById('los');
 
 let fragen = [];
-let schritt = 0;
+let aktuelle = null; // id der Frage, die gerade angezeigt wird
 let startZeit = 0;
+// Alles, was angetippt wurde. Was nach einer geänderten Antwort nicht mehr passt, filtert durchlaufen() heraus.
 const antworten = {};
+
+// Der Weg durch die Umfrage, so wie er mit den bisherigen Antworten aussieht.
+const stand = () => durchlaufen(fragen, antworten);
 
 function speicherLesen(schluessel) {
   try { return localStorage.getItem(schluessel); } catch { return null; }
@@ -55,16 +61,11 @@ function zeigen(karte, zustand) {
   window.scrollTo({ top: 0 });
 }
 
-function istBeantwortet(frage) {
-  const wert = antworten[frage.id];
-  if (frage.typ === 'text') return true;
-  if (frage.typ === 'mehrfach') return Array.isArray(wert) && wert.length > 0;
-  return wert != null;
-}
-
 function weiter() {
-  if (schritt < fragen.length - 1) {
-    schritt += 1;
+  const { ablauf } = stand();
+  const nr = ablauf.findIndex((f) => f.id === aktuelle);
+  if (nr < ablauf.length - 1) {
+    aktuelle = ablauf[nr + 1].id;
     frageZeigen();
   } else {
     absenden();
@@ -72,8 +73,10 @@ function weiter() {
 }
 
 function zurueck() {
-  if (schritt > 0) {
-    schritt -= 1;
+  const { ablauf } = stand();
+  const nr = ablauf.findIndex((f) => f.id === aktuelle);
+  if (nr > 0) {
+    aktuelle = ablauf[nr - 1].id;
     frageZeigen();
   } else {
     zeigen(startKarte, 'start');
@@ -81,17 +84,23 @@ function zurueck() {
 }
 
 function frageZeigen() {
-  const frage = fragen[schritt];
-  const letzte = schritt === fragen.length - 1;
+  const { ablauf, antworten: bisher } = stand();
+  let schritt = ablauf.findIndex((f) => f.id === aktuelle);
+  if (schritt < 0) schritt = 0; // sollte nicht vorkommen: dann vorne anfangen
+  const frage = ablauf[schritt];
+  aktuelle = frage.id;
+  const letzte = schritt === ablauf.length - 1;
+  const optionen = sichtbareOptionen(frage, bisher);
   const karte = el('section', 'karte');
 
-  // Fortschritt
+  // Fortschritt. Wie viele Fragen noch kommen, hängt von den Antworten ab. Deshalb steht keine Gesamtzahl da,
+  // und der Balken richtet sich nach der Stelle in der Liste aller Fragen (so läuft er nie rückwärts).
   const leiste = el('div', 'fortschritt');
-  const anteil = Math.round((schritt / fragen.length) * 100);
+  const anteil = Math.round((fragen.indexOf(frage) / fragen.length) * 100);
   const navi = el('div', 'fortschritt__zeile');
   const zurueckKnopf = knopf('‹ Zurück', 'link');
   zurueckKnopf.addEventListener('click', zurueck);
-  const zaehler = el('span', 'fortschritt__text', `Frage ${schritt + 1} von ${fragen.length}`);
+  const zaehler = el('span', 'fortschritt__text', letzte ? 'Letzte Frage' : `Frage ${schritt + 1}`);
   navi.append(zurueckKnopf, zaehler);
   const spur = el('div', 'fortschritt__spur');
   const fuellung = el('div', 'fortschritt__fuellung');
@@ -99,23 +108,26 @@ function frageZeigen() {
   spur.append(fuellung);
   spur.setAttribute('role', 'progressbar');
   spur.setAttribute('aria-valuemin', '0');
-  spur.setAttribute('aria-valuemax', String(fragen.length));
-  spur.setAttribute('aria-valuenow', String(schritt));
+  spur.setAttribute('aria-valuemax', '100');
+  spur.setAttribute('aria-valuenow', String(anteil));
   leiste.append(navi, spur);
 
-  const titel = el('h2', 'frage', frage.text);
+  const titel = el('h2', 'frage', frageText(frage, bisher));
+  // Lange Fragen (z. B. der Preisvergleich) etwas kleiner, damit die Antworten auf dem Handy sichtbar bleiben
+  if (titel.textContent.length > 110) titel.classList.add('frage--lang');
   karte.append(leiste, titel);
-  if (frage.hinweis) karte.append(el('p', 'hinweis', frage.hinweis));
+  // Bei Fragen mit Preisen aus der Sekundärforschung steht hier die Quelle
+  if (frage.hinweis) karte.append(el('p', frage.platzhalter ? 'hinweis hinweis--quelle' : 'hinweis', hinweisText(frage, bisher)));
 
   const fertigKnopf = knopf(letzte ? 'Absenden' : 'Weiter', 'knopf knopf--gross');
   fertigKnopf.addEventListener('click', weiter);
 
   if (frage.typ === 'einfach' || frage.typ === 'kontrolle') {
     const liste = el('div', 'optionen');
-    frage.optionen.forEach((option, nr) => {
+    optionen.forEach((option, nr) => {
       const b = knopf(option, 'option');
       b.append(taste(nr + 1));
-      b.setAttribute('aria-pressed', String(antworten[frage.id] === option));
+      b.setAttribute('aria-pressed', String(bisher[frage.id] === option));
       b.addEventListener('click', () => {
         antworten[frage.id] = option;
         liste.querySelectorAll('.option').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
@@ -128,14 +140,14 @@ function frageZeigen() {
   }
 
   if (frage.typ === 'mehrfach') {
-    const gewaehlt = new Set(antworten[frage.id] || []);
+    const gewaehlt = new Set(bisher[frage.id] || []);
     const liste = el('div', 'optionen');
     const aktualisieren = () => {
-      antworten[frage.id] = frage.optionen.filter((o) => gewaehlt.has(o));
+      antworten[frage.id] = optionen.filter((o) => gewaehlt.has(o));
       liste.querySelectorAll('.option').forEach((o) => o.setAttribute('aria-pressed', String(gewaehlt.has(o.dataset.wert))));
       fertigKnopf.disabled = gewaehlt.size === 0;
     };
-    frage.optionen.forEach((option, nr) => {
+    optionen.forEach((option, nr) => {
       const b = knopf(option, 'option option--mehrfach');
       b.append(taste(nr + 1));
       b.dataset.wert = option;
@@ -161,7 +173,7 @@ function frageZeigen() {
     const reihe = el('div', 'skala');
     for (let stufe = 1; stufe <= 5; stufe += 1) {
       const b = knopf(String(stufe), 'option option--skala');
-      b.setAttribute('aria-pressed', String(antworten[frage.id] === stufe));
+      b.setAttribute('aria-pressed', String(bisher[frage.id] === stufe));
       if (stufe === 1) b.setAttribute('aria-label', `1, ${frage.min}`);
       if (stufe === 5) b.setAttribute('aria-label', `5, ${frage.max}`);
       b.addEventListener('click', () => {
@@ -184,7 +196,7 @@ function frageZeigen() {
     feld.rows = 4;
     feld.maxLength = max;
     feld.placeholder = 'Deine Antwort (freiwillig)';
-    feld.setAttribute('aria-label', frage.text);
+    feld.setAttribute('aria-label', titel.textContent);
     feld.value = antworten[frage.id] || '';
     const rest = el('p', 'zeichen', '');
     const zaehlen = () => {
@@ -197,7 +209,7 @@ function frageZeigen() {
   }
 
   // Wer mit "Zurück" auf eine schon beantwortete Frage kommt, kann auch ohne neues Antippen weiter
-  if ((frage.typ === 'einfach' || frage.typ === 'kontrolle' || frage.typ === 'skala') && istBeantwortet(frage)) {
+  if ((frage.typ === 'einfach' || frage.typ === 'kontrolle' || frage.typ === 'skala') && bisher[frage.id] != null) {
     karte.append(fertigKnopf);
   }
 
@@ -209,9 +221,10 @@ async function absenden() {
   karte.append(el('h2', '', 'Wird gesendet …'));
   zeigen(karte, 'frage');
 
-  const fehlend = fragen.find((f) => !istBeantwortet(f));
-  if (fehlend) {
-    schritt = fragen.indexOf(fehlend);
+  // Nur die Antworten, die zum Weg durch die Umfrage passen. Fehlt noch etwas, dorthin springen.
+  const { antworten: fertig, probleme } = stand();
+  if (probleme.length) {
+    aktuelle = probleme[0].frage.id;
     frageZeigen();
     return;
   }
@@ -220,7 +233,7 @@ async function absenden() {
     const antwort = await fetch('/api/antwort', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ version: VERSION, antworten, dauerSekunden: Math.round((Date.now() - startZeit) / 1000) }),
+      body: JSON.stringify({ version: VERSION, antworten: fertig, dauerSekunden: Math.round((Date.now() - startZeit) / 1000) }),
     });
     const daten = await antwort.json().catch(() => ({}));
     if (!antwort.ok) throw new Error(daten.fehler || `Fehler ${antwort.status}`);
@@ -297,12 +310,10 @@ async function laden() {
     startKarte.append(el('p', 'fehler', 'Die Fragen konnten nicht geladen werden. Bitte lade die Seite neu.'));
     return;
   }
-  const fakten = startKarte.querySelector('.fakten li');
-  if (fakten) fakten.lastChild.textContent = ` ${fragen.length} Fragen, ca. 2 Minuten`;
   losKnopf.disabled = false;
   losKnopf.addEventListener('click', () => {
     if (!startZeit) startZeit = Date.now();
-    schritt = 0;
+    aktuelle = null;
     frageZeigen();
   });
 }
