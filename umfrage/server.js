@@ -15,6 +15,7 @@ import path from 'node:path';
 import { readFile, appendFile, mkdir, rename } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { oeffentlicheFragen, pruefeAntworten, istGueltig } from './fragen.js';
+import { marktdaten, stand } from './sekundaer.js';
 import { versionen, TEAM, versionVon, versionVonPort, zentrumVon, passwortVon, passwortVariable } from './versionen.js';
 import { alsCsv, escapeHtml } from './auswertung.js';
 import { zentrumSeite, anmeldeSeite, auswahlSeite, adresse } from './seiten.js';
@@ -339,7 +340,7 @@ async function bearbeiten(req, res) {
       gueltig: istGueltig(antworten),
       antworten,
     });
-    return json(res, 201, { ok: true });
+    return json(res, 201, { ok: true, marktdaten, stand });
   }
 
   // Alte Adresse aus der ersten Fassung

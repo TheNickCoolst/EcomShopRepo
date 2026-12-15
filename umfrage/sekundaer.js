@@ -1,8 +1,7 @@
 // Sekundärforschung: Daten, die es schon gibt.
 // Preise, Angebote und Bewertungen (Reaktionen) der Mitbewerber, dazu Einkaufspreise (EK).
-// Im Auswertungszentrum wird das nicht angezeigt. In der Umfrage selbst steckt es aber drin:
-// Bei der Frage „Würdest du bei uns bestellen?“ sieht jeder den Preisvergleich zu dem Produkt,
-// das er als Erstes kaufen würde (Feld "umfrage" bei jedem Produkt, siehe unten).
+// Die Umfrage zeigt Angebote zum Lieblingsprodukt, dann ggf. die Bewertungen zum Konkurrenz-Check.
+// Die Marktzahlen erscheinen nach dem Absenden. Einkaufspreise und Fazits bleiben intern.
 //
 // WICHTIG: Alle Werte stammen aus Suchergebnissen vom 17.11.2026. Die Shop-Seiten selbst
 // konnten bei der Recherche nicht geöffnet werden. Jeden Wert, den ihr in der Präsentation zeigt,
@@ -18,7 +17,7 @@
 //   produkt    wie das Produkt in einer Frage heißt („Wie viel würdest du höchstens für … zahlen?“)
 //   markt      was die Mitbewerber verlangen, als Satz. Die Zahlen kommen aus den Mitbewerbern darüber
 //   lootlager  unser Angebot als Satz, {preis} wird durch unserPreis ersetzt
-//   quellen    welche Mitbewerber das sind (Namen wie bei "anbieter"). Steht klein unter der Frage
+//   quellen    welche Anbieter in der aufklappbaren Liste stehen (Namen wie bei "anbieter")
 //   konkurrenz einzelne Mitbewerber für den „Konkurrenz-Check“ in der Umfrage („Bei Amazon gibt es das schon
 //              für 20,99 €. Bei LootLager … Würdest du trotzdem bei uns kaufen?“). Je Eintrag:
 //                art       'guenstig'   = günstigerer Anbieter MIT eigenem Design

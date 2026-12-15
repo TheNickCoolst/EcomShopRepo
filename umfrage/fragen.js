@@ -23,8 +23,8 @@
 //   sekundaer   die Frage bekommt die Preise der Mitbewerber aus sekundaer.js, passend zur Antwort
 //               auf die genannte Frage. Im Text stehen dafür {produkt}, {markt}, {lootlager}, {quellen}, {stand}
 //   betrag      zusätzlich {betrag} (eingetippter Betrag der genannten Frage) und {differenz} (Abstand zu unserem Preis)
-//   sekundaerKonkurrenz  die Frage nennt einen echten Mitbewerber mit Preis (sekundaer.js, Feld "konkurrenz"),
-//               passend zu Lieblingsprodukt und Art des Vergleichs ("konkurrent"). Platzhalter: {satz}, {lootlager}, {schluss}, {quelle}
+//   sekundaerKonkurrenz  Preis oder Kundenbewertungen zum selben Angebot aus sekundaer.js,
+//               passend zu Lieblingsprodukt und Art des Vergleichs ("konkurrent").
 //   gefragt     kurze Erklärung fürs Auswertungszentrum, wer die Frage bekommt
 //   archiv      Frage aus einer früheren Fassung: wird nicht mehr gestellt, alte Antworten bleiben auswertbar
 // Eine Bedingung darf sich nur auf Fragen beziehen, die weiter oben stehen.
@@ -66,6 +66,54 @@ const konkurrentWenn = {
     { eine: [{ frage: 'kaufgrund', ist: qualitaetOderDesign }, { frage: 'favorit', nicht: produkteMit('guenstig') }] },
   ] },
 };
+
+// Preisvergleich aus der Sekundärforschung, je Produkt (Schlüssel = Antwort bei "produkte").
+const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
+const produktTexte = Object.fromEntries(marktProdukte.filter((p) => p.umfrage).map((p) => [p.umfrageOption, { produkt: p.umfrage.produkt }]));
+export const marktVergleich = Object.fromEntries(marktProdukte.filter((p) => p.umfrage).map((p) => [p.umfrageOption, {
+  produkt: p.umfrage.produkt,
+  preisWert: p.unserPreis,
+  markt: p.umfrage.markt,
+  lootlager: p.umfrage.lootlager.replaceAll('{preis}', euro.format(p.unserPreis)),
+  quellen: p.umfrage.quellen.join(', '),
+  angebote: p.mitbewerber.filter((m) => p.umfrage.quellen.includes(m.anbieter)).map((m) => ({
+    anbieter: m.anbieter, produkt: m.produkt, preis: m.preisText ?? (m.preis == null ? 'Preis unbekannt' : euro.format(m.preis)), quelle: m.quelle,
+  })),
+  stand,
+}]));
+
+// Konkurrenz-Check: Schlüssel „Produkt | Art des Vergleichs“. Der Preis kommt vom Mitbewerber-Eintrag in sekundaer.js.
+export const konkurrenzVergleich = {};
+const bewerteteVergleiche = [];
+const kundenbewertungen = {};
+for (const p of marktProdukte.filter((x) => x.umfrage?.konkurrenz)) {
+  for (const k of p.umfrage.konkurrenz) {
+    const treffer = p.mitbewerber.filter((m) => m.anbieter === k.anbieter && m.produkt === k.produkt);
+    if (treffer.length !== 1 || typeof treffer[0].preis !== 'number') {
+      throw new Error(`sekundaer.js: Für den Konkurrenz-Check bei ${p.name} gibt es „${k.anbieter}“ mit „${k.produkt}“ nicht genau einmal mit Preis.`);
+    }
+    const { preis, bewertung, quelle: url } = treffer[0];
+    const schluessel = `${p.umfrageOption} | ${artName[k.art]}`;
+    const quelle = `${k.anbieter}, ${k.produkt}`;
+    konkurrenzVergleich[schluessel] = {
+      satz: k.satz.replaceAll('{preis}', euro.format(preis)),
+      // Unser Produkt ausdrücklich nennen („Bei LootLager bekommst du einen Headset-Halter …“), sonst klingt
+      // „kostet er“ nach dem Produkt des Mitbewerbers. Steht der Satz schon so in sekundaer.js, diesen nehmen.
+      lootlager: marktVergleich[p.umfrageOption].lootlager.startsWith('Bei LootLager bekommst du')
+        ? marktVergleich[p.umfrageOption].lootlager
+        : `Bei LootLager bekommst du ${p.umfrage.produkt} für ${euro.format(p.unserPreis)}`,
+      schluss: preis < p.unserPreis ? 'Würdest du trotzdem bei uns kaufen?' : 'Würdest du eher bei uns kaufen?',
+      quelle, url, stand,
+    };
+    if (bewertung) {
+      kundenbewertungen[schluessel] = { anbieter: k.anbieter, bewertung, quelle, url, stand };
+      bewerteteVergleiche.push({ alle: [
+        { frage: 'favorit', ist: [p.umfrageOption] },
+        { frage: 'konkurrent', ist: [artName[k.art]] },
+      ] });
+    }
+  }
+}
 
 export const fragen = [
   {
@@ -258,7 +306,7 @@ export const fragen = [
     }],
     sekundaer: 'favorit',
     betrag: 'zahlung',
-    hinweis: 'Preise aus unserer Recherche, Stand {stand}: {quellen}',
+    hinweis: 'Sekundärforschung · Suchergebnisse vom {stand}',
     optionen: ['Ja, sicher', 'Eher ja', 'Eher nicht', 'Nein'],
   },
   {
@@ -375,9 +423,25 @@ export const fragen = [
       { wenn: { frage: 'kaufgrund', ist: ['Gute Qualität'] }, text: 'Dir ist gute Qualität am wichtigsten. {satz}. {lootlager}. {schluss}' },
       { wenn: { frage: 'kaufgrund', ist: ['Cooles Design'] }, text: 'Dir ist cooles Design am wichtigsten. {satz}. {lootlager}. {schluss}' },
     ],
-    sekundaerKonkurrenz: true,
-    hinweis: 'Preis aus unserer Recherche, Stand {stand}: {quelle}',
+    sekundaerKonkurrenz: konkurrenzVergleich,
+    hinweis: '{quelle} · Suchergebnis vom {stand}',
     optionen: ['Ja, sicher', 'Eher ja', 'Eher nicht', 'Nein'],
+  },
+  {
+    id: 'bewertung',
+    kurz: 'Einfluss der Bewertungen',
+    typ: 'einfach',
+    wenn: { eine: bewerteteVergleiche },
+    gefragt: 'nur wenn zum gezeigten Konkurrenzangebot Kundenbewertungen vorliegen',
+    text: 'Wie verändern die Kundenbewertungen des Konkurrenzangebots deine Kaufentscheidung?',
+    vorlage: 'Wie verändern diese Bewertungen für das Angebot von {anbieter} deine Entscheidung?',
+    varianten: {
+      noah: 'Was ändern diese Bewertungen für das Angebot von {anbieter} an deiner Wahl?',
+      luca: 'Wie beeinflussen diese Bewertungen für das Angebot von {anbieter} deine Kaufentscheidung?',
+    },
+    sekundaerKonkurrenz: kundenbewertungen,
+    hinweis: '{quelle} · Suchergebnis vom {stand}',
+    optionen: ['Ich tendiere jetzt eher zu LootLager', 'An meiner Entscheidung ändert sich nichts', 'Ich tendiere jetzt eher zum anderen Anbieter', 'Kann ich nicht einschätzen'],
   },
   {
     id: 'kontrolle2',
@@ -449,40 +513,6 @@ export const fragen = [
 export const kontrollfragen = fragen.filter((f) => f.typ === 'kontrolle');
 export const kontrollfrage = kontrollfragen[0];
 
-// Preisvergleich aus der Sekundärforschung, je Produkt (Schlüssel = Antwort bei "produkte").
-const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
-export const marktVergleich = Object.fromEntries(marktProdukte.filter((p) => p.umfrage).map((p) => [p.umfrageOption, {
-  produkt: p.umfrage.produkt,
-  preisWert: p.unserPreis,
-  markt: p.umfrage.markt,
-  lootlager: p.umfrage.lootlager.replaceAll('{preis}', euro.format(p.unserPreis)),
-  quellen: p.umfrage.quellen.join(', '),
-  stand,
-}]));
-
-// Konkurrenz-Check: Schlüssel „Produkt | Art des Vergleichs“. Der Preis kommt vom Mitbewerber-Eintrag in sekundaer.js.
-export const konkurrenzVergleich = {};
-for (const p of marktProdukte.filter((x) => x.umfrage?.konkurrenz)) {
-  for (const k of p.umfrage.konkurrenz) {
-    const treffer = p.mitbewerber.filter((m) => m.anbieter === k.anbieter && m.produkt === k.produkt);
-    if (treffer.length !== 1 || typeof treffer[0].preis !== 'number') {
-      throw new Error(`sekundaer.js: Für den Konkurrenz-Check bei ${p.name} gibt es „${k.anbieter}“ mit „${k.produkt}“ nicht genau einmal mit Preis.`);
-    }
-    const preis = treffer[0].preis;
-    konkurrenzVergleich[`${p.umfrageOption} | ${artName[k.art]}`] = {
-      satz: k.satz.replaceAll('{preis}', euro.format(preis)),
-      // Unser Produkt ausdrücklich nennen („Bei LootLager bekommst du einen Headset-Halter …“), sonst klingt
-      // „kostet er“ nach dem Produkt des Mitbewerbers. Steht der Satz schon so in sekundaer.js, diesen nehmen.
-      lootlager: marktVergleich[p.umfrageOption].lootlager.startsWith('Bei LootLager bekommst du')
-        ? marktVergleich[p.umfrageOption].lootlager
-        : `Bei LootLager bekommst du ${p.umfrage.produkt} für ${euro.format(p.unserPreis)}`,
-      schluss: preis < p.unserPreis ? 'Würdest du trotzdem bei uns kaufen?' : 'Würdest du eher bei uns kaufen?',
-      quelle: `${k.anbieter}, ${k.produkt}`,
-      stand,
-    };
-  }
-}
-
 // Fassung für den Browser: ohne die richtige Antwort der Kontrollfrage und ohne Notizen fürs Zentrum,
 // mit der Formulierung der jeweiligen Version und den Preisen aus der Sekundärforschung.
 export function oeffentlicheFragen(versionId) {
@@ -490,8 +520,8 @@ export function oeffentlicheFragen(versionId) {
     ...rest,
     text: varianten?.[versionId] ?? vorlage ?? rest.text,
     ...(textWenn && { textWenn: textWenn.map((t) => ({ wenn: t.wenn, text: t.varianten?.[versionId] ?? t.text })) }),
-    ...(sekundaer && { platzhalter: { frage: sekundaer, werte: marktVergleich, ...(betrag && { betrag }) } }),
-    ...(sekundaerKonkurrenz && { platzhalter: { frage: ['favorit', 'konkurrent'], werte: konkurrenzVergleich } }),
+    ...(sekundaer && { platzhalter: { frage: sekundaer, werte: betrag ? marktVergleich : produktTexte, ...(betrag && { betrag }) } }),
+    ...(sekundaerKonkurrenz && { platzhalter: { frage: ['favorit', 'konkurrent'], werte: sekundaerKonkurrenz } }),
   }));
 }
 

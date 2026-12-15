@@ -7,7 +7,7 @@ import {
 } from './auswertung.js';
 import { versionen, TEAM, passwortVariable } from './versionen.js';
 import { fragen, oeffentlicheFragen } from './fragen.js';
-import { frageText, hinweisText, durchlaufen } from './public/logik.js';
+import { frageText, hinweisText, durchlaufen, platzhalterSchluessel } from './public/logik.js';
 
 // --- Bausteine ------------------------------------------------------------------------
 
@@ -289,6 +289,7 @@ const platzhalterLesbar = {
   produkt: 'Lieblingsprodukt', markt: 'Preise der Mitbewerber', lootlager: 'unser Preis', quellen: 'Quellen',
   stand: 'Datum der Recherche', betrag: 'eingetippter Betrag', differenz: 'Differenz zu unserem Preis',
   satz: 'Mitbewerber mit Preis', schluss: '„Würdest du (trotzdem) bei uns kaufen?“', quelle: 'Quelle',
+  anbieter: 'Anbieter des Vergleichsangebots',
 };
 const lesbar = (text) => e(text).replace(/\{(\w+)\}/g, (ganz, name) => `<span class="platzhalter">${platzhalterLesbar[name] ?? name}</span>`);
 
@@ -309,7 +310,8 @@ function ablaufAnsicht() {
   const aktiv = fragen.filter((f) => !f.archiv);
   const karten = aktiv.map((frage, i) => {
     const regeln = [];
-    if (frage.wenn) regeln.push(`<li><strong>Kommt nur, wenn</strong> ${e(bedingungText(frage.wenn))}.</li>`);
+    if (frage.id === 'bewertung') regeln.push('<li><strong>Kommt nur, wenn</strong> zum Angebot aus dem Konkurrenz-Check eine Kundenbewertung vorliegt.</li>');
+    else if (frage.wenn) regeln.push(`<li><strong>Kommt nur, wenn</strong> ${e(bedingungText(frage.wenn))}.</li>`);
     if (frage.optionenAus) {
       regeln.push(`<li><strong>Kommt nur, wenn</strong> bei ${e(nameVon(frage.optionenAus))} etwas Passendes gewählt wurde${frage.automatisch ? ', und zwar mindestens zwei. Bei genau einem wird es automatisch eingetragen und die Frage übersprungen' : ''}. Zur Auswahl stehen nur die dort gewählten Antworten.</li>`);
     }
@@ -322,12 +324,14 @@ function ablaufAnsicht() {
       regeln.push(`<li><strong>Anderer Text, wenn</strong> ${e(bedingungText(t.wenn))}: <q>${lesbar(t.text)}</q></li>`);
     }
     if (frage.betrag) regeln.push(`<li><strong>Sekundärforschung:</strong> Die Frage nennt die Preise der Mitbewerber zum Lieblingsprodukt (aus <code>sekundaer.js</code>) und unseren Preis, und rechnet mit dem eingetippten Betrag ${e(nameVon(frage.betrag))}.</li>`);
-    else if (frage.sekundaerKonkurrenz) regeln.push(`<li><strong>Sekundärforschung:</strong> Die Frage nennt einen echten Mitbewerber mit Preis (Feld „konkurrenz“ in <code>sekundaer.js</code>), passend zum Lieblingsprodukt und zu ${e(nameVon('konkurrent'))}. Ist der Mitbewerber günstiger, heißt es „Würdest du trotzdem bei uns kaufen?“.</li>`);
+    else if (frage.id === 'konkurrenz') regeln.push(`<li><strong>Sekundärforschung:</strong> Die Frage nennt einen echten Mitbewerber mit Preis (Feld „konkurrenz“ in <code>sekundaer.js</code>), passend zum Lieblingsprodukt und zu ${e(nameVon('konkurrent'))}. Ist der Mitbewerber günstiger, heißt es „Würdest du trotzdem bei uns kaufen?“.</li>`);
     else if (frage.sekundaer) regeln.push(`<li><strong>Passt sich an:</strong> Die Frage nennt das Produkt, das bei ${e(nameVon(frage.sekundaer))} gewählt wurde.</li>`);
     const pub = oeffentlich.find((f) => f.id === frage.id);
     const bsp = pub?.platzhalter ? `<div class="beispiele">${beispiele.map((b) => {
       const antworten = durchlaufen(oeffentlich, b.antworten).antworten;
-      return `<p><span class="leise">${e(b.name)}:</span> ${e(frageText(pub, antworten))}${pub.hinweis ? ` <small>(${e(hinweisText(pub, antworten))})</small>` : ''}</p>`;
+      const daten = pub.platzhalter.werte[platzhalterSchluessel(pub.platzhalter, antworten)];
+      if (!daten) return '';
+      return `<p><span class="leise">${e(b.name)}:</span> ${e(frageText(pub, antworten))}${daten.bewertung ? ` <strong>${e(daten.bewertung)}</strong>` : ''}${pub.hinweis ? ` <small>(${e(hinweisText(pub, antworten))})</small>` : ''}</p>`;
     }).join('')}</div>` : '';
     return `<section class="karte frage">
       <h2><span class="nr">${i + 1}</span>${lesbar(frage.vorlage ?? frage.text)}</h2>
@@ -338,7 +342,7 @@ function ablaufAnsicht() {
   }).join('');
   return `<section class="karte">
       <h2>So passt sich die Umfrage an</h2>
-      <p>Alle bekommen nur Fragen, die zu ihren bisherigen Antworten passen (Filterfragen). Wer nicht zockt, bekommt „Worauf spielst du?“ gar nicht. Wer kein Produkt will, bekommt keine Preisfragen. Der eingetippte Betrag fließt in die Leitfrage ein, und die Gründe passen zum Budget. Zwei Fragen bringen die Sekundärforschung direkt in die Umfrage: die Leitfrage (Preise der Spezial-Shops) und der Konkurrenz-Check (ein echter Mitbewerber mit Preis, ausgesucht nach dem, was beim Kauf am wichtigsten ist).</p>
+      <p>Wer nicht zockt, überspringt „Worauf spielst du?“. Wer kein Produkt will, bekommt keine Preisfragen. Erst nach der eigenen Preisangabe zeigt die Leitfrage passende Angebote mit Quellen. Im Konkurrenz-Check folgt ein konkretes Angebot. Liegen dafür Kundenbewertungen vor, fragen wir anschließend, wie sie die Kaufentscheidung verändern. Die allgemeinen Marktzahlen erscheinen erst nach dem Absenden.</p>
       <p class="leise">Die Regeln stehen in <code>fragen.js</code> und werden im Browser und auf dem Server von derselben Datei (<code>public/logik.js</code>) ausgewertet. Antworten, die nicht zum Weg einer Person passen, nimmt der Server nicht an. Diese Seite wird automatisch aus den Regeln erzeugt.</p>
     </section>
     <div class="fragen">${karten}</div>`;
@@ -370,7 +374,7 @@ function vergleich({ zentrum, saetze, zustand, abfrage }) {
 
   const auswahlFeld = (name, gewaehlt) => `<select name="${name}">${waehlbar.map((f) => `<option value="${e(f.id)}"${f === gewaehlt ? ' selected' : ''}>${e(kurzname(f))}</option>`).join('')}</select>`;
   const vorschlaege = [
-    ['vergleich', 'favorit'], ['konkurrenz', 'konkurrent'], ['konkurrenz', 'kaufgrund'], ['vergleich', 'alter'], ['hindernis', 'favorit'], ['favorit', 'alter'],
+    ['vergleich', 'favorit'], ['konkurrenz', 'konkurrent'], ['konkurrenz', 'kaufgrund'], ['bewertung', 'favorit'], ['vergleich', 'alter'], ['hindernis', 'favorit'], ['favorit', 'alter'],
     ['preis', 'alter'], ['produkte', 'plattform'], ['produkte', 'alter'], ['kanal', 'alter'], ['kaufgrund', 'zocken'],
     ...(zentrum.team ? [['alter', 'version'], ['produkte', 'version']] : []),
   ].filter(([x, y]) => waehlbar.some((f) => f.id === x) && waehlbar.some((f) => f.id === y))
