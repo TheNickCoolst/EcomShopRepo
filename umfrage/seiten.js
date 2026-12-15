@@ -14,6 +14,7 @@ import { frageText, hinweisText, durchlaufen, platzhalterSchluessel } from './pu
 const symbole = {
   uebersicht: '<path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 7h6V4h-6z"/>',
   fragen: '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
+  simulation: '<path d="M9 3h6M10 3v7L4 19a1.4 1.4 0 0 0 1 2h14a1.4 1.4 0 0 0 1-2l-6-9V3M8 14h8"/>',
   vergleich: '<path d="M3 5h18v14H3zM3 10h18M9 5v14M15 5v14"/>',
   texte: '<path d="M4 5h16v11H9l-5 4z"/>',
   antworten: '<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
@@ -25,6 +26,7 @@ const symbol = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${symbole[
 const ansichten = [
   { id: '', symbol: 'uebersicht', name: 'Übersicht' },
   { id: 'fragen', symbol: 'fragen', name: 'Alle Fragen' },
+  { id: 'simulation', symbol: 'simulation', name: 'Simulation' },
   { id: 'ablauf', symbol: 'ablauf', name: 'Fragen-Ablauf' },
   { id: 'vergleich', symbol: 'vergleich', name: 'Vergleichen' },
   { id: 'texte', symbol: 'texte', name: 'Offene Antworten' },
@@ -365,6 +367,43 @@ function alleFragen({ zentrum, alleSaetze, saetze, zustand, filter }) {
   return `${zaehlHinweis(a, zustand, filter)}<div class="fragen">${karten}</div>`;
 }
 
+export function simulationAnsicht(zentrum, daten) {
+  const zahl = (n) => n.toLocaleString('de-DE');
+  const fragenListe = fragenFuer(zentrum);
+  const ergebnisse = daten.fragenDaten.map((r) => ({ ...r, frage: fragenListe.find((f) => f.id === r.id) }));
+  const karten = ergebnisse.map((r) => `<section class="karte">
+    <h2>${e(r.frage.text)}</h2>
+    <p class="leise">Simulation · ${frageInfo(r)}</p>
+    ${r.frage.typ === 'zahl' ? betragTabelle(r) : frageBalken(r)}
+  </section>`).join('');
+  const kauf = daten.vergleich.map(({ id, n, ja }) => ({
+    name: id === 'vergleich' ? 'Nach Preisvergleich' : 'Im Konkurrenz-Check',
+    anzahl: ja, anteil: n ? ja / n : 0,
+    zahl: `<strong>${n ? prozent.format(ja / n) : '–'}</strong><span>${zahl(ja)}</span>`,
+  }));
+  return `<section class="karte">
+    <h2>Simulierte Umfrage · ${e(zentrum.name)}</h2>
+    <p class="hinweis-kasten"><strong>Fiktive Testpersonen.</strong> Die Verteilungen sind frei gewählt. Die Ergebnisse eignen sich zum Testen der Auswertung und erlauben keine Aussagen über echte Kunden.</p>
+    <p class="knoepfe nicht-drucken">
+      <a class="knopf knopf--voll" href="${adresse(zentrum, 'simulation.csv')}">Alle ${zahl(daten.gesamt)} Testprofile als CSV</a>
+      <button class="knopf" type="button" data-drucken>Simulation drucken</button>
+    </p>
+  </section>
+  <section class="kacheln" aria-label="Simulierte Teilnahmen">
+    <div class="kachel"><span class="kachel__name">Testprofile</span><strong class="kachel__wert">${zahl(daten.gesamt)}</strong></div>
+    <div class="kachel"><span class="kachel__name">Beide Kontrollen richtig</span><strong class="kachel__wert">${zahl(daten.gueltig)}</strong></div>
+    <div class="kachel"><span class="kachel__name">Aussortiert</span><strong class="kachel__wert">${zahl(daten.aussortiert)}</strong></div>
+    <div class="kachel"><span class="kachel__name">Dauer im Modell · Median</span><strong class="kachel__wert">${minuten(daten.dauerMedian)}</strong></div>
+  </section>
+  <section class="karte">
+    <h2>Kaufabsicht in der Simulation</h2>
+    <p>Von den ${zahl(daten.gueltig)} gültigen Testprofilen haben ${zahl(daten.vergleich[0].n)} ein Lieblingsprodukt. Der Balken zeigt, wie viele davon „Ja, sicher“ oder „Eher ja“ gewählt haben.</p>
+    ${balkenListe(kauf)}
+    <p class="leise">Pro Frage zählen nur gültige Profile mit einer Antwort. Alle Angaben beruhen auf demselben reproduzierbaren Testlauf.</p>
+  </section>
+  <div class="fragen">${karten}</div>`;
+}
+
 function vergleich({ zentrum, saetze, zustand, abfrage }) {
   const waehlbar = fragenFuer(zentrum).filter((f) => istGeschlossen(f) && f.typ !== 'kontrolle');
   const finde = (id, ersatz) => waehlbar.find((f) => f.id === id) ?? waehlbar.find((f) => f.id === ersatz) ?? waehlbar[0];
@@ -525,7 +564,7 @@ function exportAnsicht({ zentrum, alleSaetze, basisUrl, eigenerPort }) {
 // --- Öffentliche Funktionen -----------------------------------------------------------
 
 // Baut eine Ansicht des Zentrums. Gibt null zurück, wenn es die Ansicht nicht gibt.
-export function zentrumSeite({ zentrum, ansicht, alleSaetze, abfrage, basisUrl, eigenerPort, warnung }) {
+export function zentrumSeite({ zentrum, ansicht, alleSaetze, testdaten, abfrage, basisUrl, eigenerPort, warnung }) {
   const eintrag = ansichten.find((a) => a.id === ansicht);
   if (!eintrag) return null;
   const filter = filterLesen(abfrage.get('filter'), zentrum);
@@ -541,6 +580,7 @@ export function zentrumSeite({ zentrum, ansicht, alleSaetze, abfrage, basisUrl, 
   switch (ansicht) {
     case '': inhalt = uebersicht(daten); leiste = mitFilter(); break;
     case 'fragen': inhalt = alleFragen(daten); leiste = mitFilter(); break;
+    case 'simulation': inhalt = simulationAnsicht(zentrum, testdaten); untertitel = 'Synthetische Daten · getrennt von echten Teilnahmen'; break;
     case 'ablauf': inhalt = ablaufAnsicht(); untertitel = 'Welche Frage wer bekommt und wie sich die Texte anpassen'; break;
     case 'vergleich':
       inhalt = vergleich(daten);
@@ -564,7 +604,7 @@ export function anmeldeSeite({ zentrum, fehler = '', gesperrt = false }) {
     <p class="anmeldung__marke">Auswertungszentrum</p>
     <h1>${e(zentrum.name)}</h1>
     ${gesperrt ? `<p class="warnung">Dieses Zentrum ist noch gesperrt: In Railway fehlt die Variable <code>${e(variable)}</code>${zentrum.team ? '' : ' (oder <code>ADMIN_PASSWORT</code>)'}. Die Anleitung steht in <code>umfrage/README.md</code>.</p>` : `
-    <form method="post" action="${adresse(zentrum, 'anmelden')}">
+    <form method="post">
       <label for="passwort">Passwort</label>
       <input id="passwort" name="passwort" type="password" autocomplete="current-password" required autofocus>
       ${fehler ? `<p class="fehler" role="alert">${e(fehler)}</p>` : ''}

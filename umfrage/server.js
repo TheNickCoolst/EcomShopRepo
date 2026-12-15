@@ -14,12 +14,14 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { readFile, appendFile, mkdir, rename } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { Worker } from 'node:worker_threads';
 import { oeffentlicheFragen, pruefeAntworten, istGueltig } from './fragen.js';
 import { marktdaten, stand } from './sekundaer.js';
 import { versionen, TEAM, versionVon, versionVonPort, zentrumVon, passwortVon, passwortVariable } from './versionen.js';
 import { alsCsv, escapeHtml } from './auswertung.js';
 import { zentrumSeite, anmeldeSeite, auswahlSeite, adresse } from './seiten.js';
 
+const marktHinweise = marktdaten.map(({ zahl, text, jahr }) => ({ zahl, text, jahr }));
 const hier = path.dirname(fileURLToPath(import.meta.url));
 // Jede Version hat ihren eigenen Port (versionen.js). Setzt Railway zusätzlich PORT, läuft dort die Auswahlseite.
 const ports = [...new Set([...versionen.map((v) => v.port), Number(process.env.PORT) || 0].filter(Boolean))];
@@ -204,13 +206,30 @@ function warnungText() {
 }
 
 // --- Das Auswertungszentrum ----------------------------------------------------------------
+// Nur auf Anforderung berechnen. Gleichzeitige Aufrufe teilen sich einen Worker.
+// Im Speicher bleiben nur die Auswertungen und komprimierten CSV-Dateien.
+let simulation;
+function simulationLaden() {
+  simulation ??= new Promise((resolve, reject) => {
+    const worker = new Worker(new URL('./simulation.js', import.meta.url));
+    worker.once('message', resolve);
+    worker.once('error', reject);
+    worker.once('exit', (code) => reject(new Error(`Simulation ohne Ergebnis beendet (${code})`)));
+  }).catch((fehler) => {
+    simulation = undefined;
+    throw fehler;
+  });
+  return simulation;
+}
+
 async function zentrumBearbeiten(req, res, url, zentrum, ansicht) {
-  const anmeldeAdresse = adresse(zentrum, 'anmelden');
+  const ziel = ansicht === 'simulation' || (ansicht === 'anmelden' && url.searchParams.get('ziel') === 'simulation') ? 'simulation' : '';
+  const anmeldeAdresse = adresse(zentrum, 'anmelden', { ziel });
   const gesperrt = !passwortVon(zentrum);
 
   if (ansicht === 'anmelden') {
     if (req.method === 'GET') {
-      if (!gesperrt && istAngemeldet(req, zentrum)) return weiterleiten(res, adresse(zentrum));
+      if (!gesperrt && istAngemeldet(req, zentrum)) return weiterleiten(res, adresse(zentrum, ziel));
       return html(res, gesperrt ? 503 : 200, anmeldeSeite({ zentrum, gesperrt }));
     }
     if (req.method === 'POST') {
@@ -227,7 +246,7 @@ async function zentrumBearbeiten(req, res, url, zentrum, ansicht) {
         await warten(400);
         return html(res, 401, anmeldeSeite({ zentrum, fehler: 'Das Passwort stimmt nicht.' }));
       }
-      return weiterleiten(res, adresse(zentrum), {
+      return weiterleiten(res, adresse(zentrum, ziel), {
         'Set-Cookie': cookieSetzen(req, zentrum, sitzungErstellen(zentrum), SITZUNG_SEKUNDEN),
       });
     }
@@ -241,6 +260,14 @@ async function zentrumBearbeiten(req, res, url, zentrum, ansicht) {
   if (gesperrt || !istAngemeldet(req, zentrum)) {
     if (req.method === 'GET') return weiterleiten(res, anmeldeAdresse);
     return text(res, 401, 'Bitte zuerst anmelden.');
+  }
+
+  if (req.method === 'GET' && ansicht === 'simulation.csv') {
+    const daten = (await simulationLaden())[zentrum.id];
+    return senden(res, 200, daten.csv, 'text/csv; charset=utf-8', {
+      'Content-Encoding': 'gzip',
+      'Content-Disposition': `attachment; filename="lootlager-simulation-${zentrum.id}-${daten.gesamt}.csv"`,
+    });
   }
 
   if (req.method === 'GET' && ansicht === 'antworten.csv') {
@@ -275,7 +302,8 @@ async function zentrumBearbeiten(req, res, url, zentrum, ansicht) {
     const seite = zentrumSeite({
       zentrum,
       ansicht,
-      alleSaetze: await antwortenFuer(zentrum),
+      alleSaetze: ansicht === 'simulation' ? [] : await antwortenFuer(zentrum),
+      testdaten: ansicht === 'simulation' ? (await simulationLaden())[zentrum.id] : null,
       abfrage: url.searchParams,
       basisUrl: basisUrl(req),
       eigenerPort: versionVonPort(req.socket.localPort)?.id ?? null,
@@ -340,7 +368,7 @@ async function bearbeiten(req, res) {
       gueltig: istGueltig(antworten),
       antworten,
     });
-    return json(res, 201, { ok: true, marktdaten, stand });
+    return json(res, 201, { ok: true, marktdaten: marktHinweise, stand });
   }
 
   // Alte Adresse aus der ersten Fassung

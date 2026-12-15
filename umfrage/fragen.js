@@ -77,7 +77,7 @@ export const marktVergleich = Object.fromEntries(marktProdukte.filter((p) => p.u
   lootlager: p.umfrage.lootlager.replaceAll('{preis}', euro.format(p.unserPreis)),
   quellen: p.umfrage.quellen.join(', '),
   angebote: p.mitbewerber.filter((m) => p.umfrage.quellen.includes(m.anbieter)).map((m) => ({
-    anbieter: m.anbieter, produkt: m.produkt, preis: m.preisText ?? (m.preis == null ? 'Preis unbekannt' : euro.format(m.preis)), quelle: m.quelle,
+    anbieter: m.anbieter, produkt: m.produkt, preis: m.preisText ?? (m.preis == null ? 'Preis unbekannt' : euro.format(m.preis)),
   })),
   stand,
 }]));
@@ -92,7 +92,7 @@ for (const p of marktProdukte.filter((x) => x.umfrage?.konkurrenz)) {
     if (treffer.length !== 1 || typeof treffer[0].preis !== 'number') {
       throw new Error(`sekundaer.js: Für den Konkurrenz-Check bei ${p.name} gibt es „${k.anbieter}“ mit „${k.produkt}“ nicht genau einmal mit Preis.`);
     }
-    const { preis, bewertung, quelle: url } = treffer[0];
+    const { preis, bewertung } = treffer[0];
     const schluessel = `${p.umfrageOption} | ${artName[k.art]}`;
     const quelle = `${k.anbieter}, ${k.produkt}`;
     konkurrenzVergleich[schluessel] = {
@@ -103,10 +103,10 @@ for (const p of marktProdukte.filter((x) => x.umfrage?.konkurrenz)) {
         ? marktVergleich[p.umfrageOption].lootlager
         : `Bei LootLager bekommst du ${p.umfrage.produkt} für ${euro.format(p.unserPreis)}`,
       schluss: preis < p.unserPreis ? 'Würdest du trotzdem bei uns kaufen?' : 'Würdest du eher bei uns kaufen?',
-      quelle, url, stand,
+      quelle, stand,
     };
     if (bewertung) {
-      kundenbewertungen[schluessel] = { anbieter: k.anbieter, bewertung, quelle, url, stand };
+      kundenbewertungen[schluessel] = { anbieter: k.anbieter, bewertung, quelle, stand };
       bewerteteVergleiche.push({ alle: [
         { frage: 'favorit', ist: [p.umfrageOption] },
         { frage: 'konkurrent', ist: [artName[k.art]] },

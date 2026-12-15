@@ -311,18 +311,18 @@ export function kernaussagen(a) {
 }
 
 // CSV mit Semikolon und BOM, damit Excel (deutsch) Umlaute und Spalten richtig erkennt.
-export function alsCsv(alleSaetze) {
+export function alsCsv(alleSaetze, { simulation = false, mitKopf = true } = {}) {
   const zelle = (inhalt) => {
     let text = inhalt == null ? '' : String(inhalt);
     // Schutz vor Formeln in Excel (z. B. wenn jemand "=..." in die offene Frage schreibt)
     if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
     return /[";\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
   };
-  const kopf = ['Nr', 'Version', 'Zeit', 'Dauer (Sekunden)', 'Gültig', ...fragen.map((f) => f.text)];
+  const kopf = [simulation ? 'Simulations-ID' : 'Nr', 'Version', simulation ? 'Datenquelle' : 'Zeit', 'Dauer (Sekunden)', 'Gültig', ...fragen.map((f) => f.text)];
   const zeilen = alleSaetze.map((s, i) => [
-    i + 1,
+    simulation ? s.id : i + 1,
     wert(s, versionsFrage) ?? '',
-    datumZeit.format(new Date(s.zeit)),
+    simulation ? 'Simulation – synthetische Testdaten' : datumZeit.format(new Date(s.zeit)),
     s.dauerSekunden ?? '',
     s.gueltig ? 'ja' : 'nein',
     ...fragen.map((f) => {
@@ -331,7 +331,8 @@ export function alsCsv(alleSaetze) {
       return Array.isArray(w) ? w.join(', ') : w;
     }),
   ]);
-  return '﻿' + [kopf, ...zeilen].map((z) => z.map(zelle).join(';')).join('\r\n') + '\r\n';
+  const anfang = mitKopf ? '\uFEFF' + kopf.map(zelle).join(';') + '\r\n' : '';
+  return anfang + zeilen.map((z) => z.map(zelle).join(';') + '\r\n').join('');
 }
 
 export { kontrollfrage };

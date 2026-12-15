@@ -5,7 +5,7 @@ Unsere **Primärforschung**: eine kurze Online-Umfrage, die auf **Railway** läu
 - **9 bis 17 Fragen, je nach Antworten, ca. 2 bis 3 Minuten** (Vorgabe: höchstens 3 Minuten)
 - **Fragen passen sich den Antworten an** (Filterfragen): Wer nicht zockt, bekommt „Worauf spielst du?“ gar nicht erst. Wer nur an der Konsole spielt, sieht kein Mauspad. Wer „Keins davon“ wählt, bekommt keine Preisfragen. Details unten bei „Wie sich die Fragen anpassen“
 - **Preis selbst eintippen**: Bei der Zahlungsbereitschaft wird der Höchstbetrag fürs Lieblingsprodukt eingetippt. Die Leitfrage danach rechnet damit („24,99 €, das passt in dein Budget von 30 €“ oder „also 5 € mehr, als du zahlen würdest. Würdest du trotzdem …?“)
-- **Sekundärforschung** aus [`sekundaer.js`](sekundaer.js) erscheint erst nach der eigenen Preisangabe. Beim Preisvergleich lassen sich die Angebote mit Quellen aufklappen. Nach dem Konkurrenz-Check folgt eine Frage zu den Kundenbewertungen desselben Angebots, sofern welche vorliegen. Nach dem Absenden können alle die Marktzahlen mit Quellen ansehen. Die Werte stammen aus Suchergebnissen und sind noch ungeprüft.
+- **Sekundärforschung** aus [`sekundaer.js`](sekundaer.js) erscheint erst nach der eigenen Preisangabe. Beim Preisvergleich lassen sich die Angebote mit Quellen aufklappen. Anbieternamen und Recherchedatum erscheinen als Text ohne externe Links. Nach dem Konkurrenz-Check folgt eine Frage zu den Kundenbewertungen desselben Angebots, sofern welche vorliegen. Nach dem Absenden können alle die Marktzahlen mit Quellen ansehen. Die Werte stammen aus Suchergebnissen und sind noch ungeprüft.
 - fast nur **geschlossene Fragen** zum Antippen, **1 Betrag zum Eintippen**, **2 Kontrollfragen** („Bitte tippe auf Lila“ und „Wie viele Beine hat eine Katze?“) und **1 offene Frage** (freiwillig)
 - **handytauglich**: eine Frage pro Bildschirm, große Knöpfe, Fortschrittsbalken
 - **am PC genauso**: links die Bühne mit der Truhe, rechts die Frage. Mit den Zifferntasten wählt man eine Antwort, mit Enter geht es weiter
@@ -38,6 +38,7 @@ Nach der Anmeldung gibt es links (am Handy oben) ein Menü:
 |---|---|
 | **Übersicht** | Teilnahmen, gültige und aussortierte Antworten, typische Dauer, **Kernaussagen für die Präsentation**, häufigste Antwort pro Frage, Teilnahmen pro Tag, euer Umfrage-Link zum Kopieren |
 | **Alle Fragen** | jede Frage mit Balken, Prozent und Anzahl. Beim eingetippten Betrag eine Tabelle je Lieblingsprodukt: Median, Durchschnitt, unser Preis und wie viele mindestens unseren Preis zahlen würden |
+| **Simulation** | Getrennte Auswertung von 25.000 synthetischen Testprofilen pro Version, 75.000 im Team. Eigener CSV-Download mit Kennzeichnung in jeder Zeile. |
 | **Fragen-Ablauf** | welche Frage wer bekommt und wie sich die Texte anpassen, mit Beispielen. Wird automatisch aus den Regeln erzeugt, gut zum Zeigen im Unterricht |
 | **Vergleichen** | zwei Fragen gegeneinander, z. B. „Preis nach Alter“ oder „Produkte nach Plattform“ (Kreuztabelle) |
 | **Offene Antworten** | alle Texte aus der offenen Frage |
@@ -45,6 +46,12 @@ Nach der Anmeldung gibt es links (am Handy oben) ein Menü:
 | **Export & Verwaltung** | CSV für Excel, Drucken als PDF, Testantworten löschen |
 
 Oben auf den Seiten steht ein **Filter**: Damit zählt ihr nur Befragte mit einer bestimmten Antwort, z. B. nur die 16- bis 20-Jährigen. Mit dem Häkchen „auch aussortierte zählen“ kommen die Antworten mit falscher Kontrollfrage dazu.
+
+### Simulation
+
+Unter `/team/auswertung/simulation` und in den drei persönlichen Zentren gibt es eine passwortgeschützte Testauswertung. [`simulation.js`](simulation.js) erzeugt sie beim ersten Aufruf mit einem festen Startwert. Die frei gewählten Gewichte berücksichtigen zum Beispiel Spielplattform, Designinteresse und Budget. Rund zwei Prozent Fehler pro Kontrollfrage sind eingeplant. Die Antworten durchlaufen dieselben Regeln wie normale Einsendungen.
+
+Die Simulation schreibt nichts in die Antwortdateien. Der normale CSV-Export und die Ergebnisse der echten Befragung bleiben getrennt. Für die Simulation gelten keine Filter aus der echten Befragung. Die Testdaten eignen sich zum Ausprobieren der Auswertung und erlauben keine Rückschlüsse auf den Markt.
 
 ## Die Fragen
 

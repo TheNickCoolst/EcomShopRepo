@@ -71,27 +71,18 @@ function knopf(text, klasse = 'knopf') {
   return b;
 }
 
-function quelle(text, url) {
-  const link = el('a', 'quelle', text);
-  link.href = url;
-  link.target = '_blank';
-  link.rel = 'noopener noreferrer';
-  return link;
-}
-
 function rechercheHinweis(frage, bisher) {
   const { platzhalter } = frage;
   const daten = platzhalter?.werte[platzhalterSchluessel(platzhalter, bisher)];
   const box = el('div', platzhalter ? 'hinweis hinweis--quelle' : 'hinweis');
   if (daten?.bewertung) box.append(el('strong', 'bewertung', daten.bewertung));
-  const text = hinweisText(frage, bisher);
-  box.append(daten?.url ? quelle(text, daten.url) : text);
+  box.append(hinweisText(frage, bisher));
   if (daten?.angebote?.length) {
     const details = el('details', 'recherche');
     details.append(el('summary', '', 'Angebote und Quellen ansehen'));
     for (const angebot of daten.angebote) {
       const zeile = el('p');
-      zeile.append(quelle(angebot.anbieter, angebot.quelle), ' · ', el('strong', '', angebot.preis), el('br'), angebot.produkt);
+      zeile.append(angebot.anbieter, ' · ', el('strong', '', angebot.preis), el('br'), angebot.produkt);
       details.append(zeile);
     }
     box.append(details);
@@ -342,29 +333,12 @@ async function absenden() {
   }
 }
 
-function teilenKnopf() {
-  const b = knopf('Umfrage mit Freunden teilen', 'knopf knopf--hell');
-  b.addEventListener('click', async () => {
-    const daten = { title: 'LootLager-Umfrage', text: 'Hast du 2 Minuten für unser Unternehmen LootLager?', url: location.origin + location.pathname };
-    try {
-      if (navigator.share) {
-        await navigator.share(daten);
-      } else {
-        await navigator.clipboard.writeText(daten.url);
-        b.textContent = 'Link kopiert ✓';
-      }
-    } catch { /* abgebrochen */ }
-  });
-  return b;
-}
-
 function dankeZeigen(marktdaten, stand) {
   const karte = el('section', 'karte karte--mitte');
   karte.append(
     el('p', 'gross', '🎉'),
     el('h2', '', 'Danke, das war’s schon!'),
     el('p', '', 'Deine Antworten sind gespeichert und helfen unserem Unternehmen sehr.'),
-    teilenKnopf(),
   );
   // Erst nach dem Absenden, damit die Marktstatistiken keine Antworten beeinflussen.
   if (marktdaten?.length) {
@@ -373,7 +347,7 @@ function dankeZeigen(marktdaten, stand) {
       el('p', 'kleingedruckt', `Suchergebnisse vom ${stand}. Die Angaben sind noch ungeprüft.`));
     for (const eintrag of marktdaten) {
       const zeile = el('p');
-      zeile.append(el('strong', '', eintrag.zahl), ' ', eintrag.text, el('br'), quelle(eintrag.jahr, eintrag.quelle));
+      zeile.append(el('strong', '', eintrag.zahl), ' ', eintrag.text, el('br'), el('small', 'kleingedruckt', eintrag.jahr));
       details.append(zeile);
     }
     karte.append(details);
@@ -387,7 +361,6 @@ function schonDabeiZeigen() {
     el('p', 'gross', '✅'),
     el('h2', '', 'Du hast schon mitgemacht. Danke!'),
     el('p', '', 'Pro Person bitte nur einmal ausfüllen, sonst stimmt unsere Auswertung nicht.'),
-    teilenKnopf(),
   );
   const neu = knopf('Jemand anderes nutzt dieses Handy und will auch mitmachen', 'link link--klein');
   neu.addEventListener('click', () => {
