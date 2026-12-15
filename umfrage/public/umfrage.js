@@ -71,6 +71,34 @@ function knopf(text, klasse = 'knopf') {
   return b;
 }
 
+function quelle(text, url) {
+  const link = el('a', 'quelle', text);
+  link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  return link;
+}
+
+function rechercheHinweis(frage, bisher) {
+  const { platzhalter } = frage;
+  const daten = platzhalter?.werte[platzhalterSchluessel(platzhalter, bisher)];
+  const box = el('div', platzhalter ? 'hinweis hinweis--quelle' : 'hinweis');
+  if (daten?.bewertung) box.append(el('strong', 'bewertung', daten.bewertung));
+  const text = hinweisText(frage, bisher);
+  box.append(daten?.url ? quelle(text, daten.url) : text);
+  if (daten?.angebote?.length) {
+    const details = el('details', 'recherche');
+    details.append(el('summary', '', 'Angebote und Quellen ansehen'));
+    for (const angebot of daten.angebote) {
+      const zeile = el('p');
+      zeile.append(quelle(angebot.anbieter, angebot.quelle), ' · ', el('strong', '', angebot.preis), el('br'), angebot.produkt);
+      details.append(zeile);
+    }
+    box.append(details);
+  }
+  return box;
+}
+
 // zustand: "start" (Startseite), "frage" oder "ende". Davon hängt ab, wie groß die Bühne auf dem Handy ist.
 function zeigen(karte, zustand) {
   document.body.dataset.zustand = zustand;
@@ -143,8 +171,7 @@ function frageZeigen() {
   // Lange Fragen (z. B. der Preisvergleich) etwas kleiner, damit die Antworten auf dem Handy sichtbar bleiben
   if (titel.textContent.length > 110) titel.classList.add('frage--lang');
   karte.append(leiste, titel);
-  // Bei Fragen mit Preisen aus der Sekundärforschung steht hier die Quelle
-  if (frage.hinweis) karte.append(el('p', frage.platzhalter ? 'hinweis hinweis--quelle' : 'hinweis', hinweisText(frage, bisher)));
+  if (frage.hinweis) karte.append(rechercheHinweis(frage, bisher));
 
   const fertigKnopf = knopf(letzte ? 'Absenden' : 'Weiter', 'knopf knopf--gross');
   fertigKnopf.addEventListener('click', weiter);
@@ -300,7 +327,7 @@ async function absenden() {
     const daten = await antwort.json().catch(() => ({}));
     if (!antwort.ok) throw new Error(daten.fehler || `Fehler ${antwort.status}`);
     speicherSchreiben(SCHON_DABEI, new Date().toISOString());
-    dankeZeigen();
+    dankeZeigen(daten.marktdaten, daten.stand);
   } catch (fehler) {
     const fehlerKarte = el('section', 'karte karte--mitte');
     fehlerKarte.append(
@@ -331,7 +358,7 @@ function teilenKnopf() {
   return b;
 }
 
-function dankeZeigen() {
+function dankeZeigen(marktdaten, stand) {
   const karte = el('section', 'karte karte--mitte');
   karte.append(
     el('p', 'gross', '🎉'),
@@ -339,6 +366,18 @@ function dankeZeigen() {
     el('p', '', 'Deine Antworten sind gespeichert und helfen unserem Unternehmen sehr.'),
     teilenKnopf(),
   );
+  // Erst nach dem Absenden, damit die Marktstatistiken keine Antworten beeinflussen.
+  if (marktdaten?.length) {
+    const details = el('details', 'recherche recherche--markt');
+    details.append(el('summary', '', 'Sekundärforschung zum Gaming-Markt'),
+      el('p', 'kleingedruckt', `Suchergebnisse vom ${stand}. Die Angaben sind noch ungeprüft.`));
+    for (const eintrag of marktdaten) {
+      const zeile = el('p');
+      zeile.append(el('strong', '', eintrag.zahl), ' ', eintrag.text, el('br'), quelle(eintrag.jahr, eintrag.quelle));
+      details.append(zeile);
+    }
+    karte.append(details);
+  }
   zeigen(karte, 'ende');
 }
 
@@ -384,7 +423,7 @@ async function laden() {
 document.addEventListener('keydown', (ereignis) => {
   if (ereignis.altKey || ereignis.ctrlKey || ereignis.metaKey || ereignis.repeat) return;
   const ziel = ereignis.target;
-  if (ziel instanceof HTMLTextAreaElement || ziel instanceof HTMLInputElement) return;
+  if (ziel instanceof HTMLTextAreaElement || ziel instanceof HTMLInputElement || ziel.closest('details')) return;
   if (/^[1-9]$/.test(ereignis.key)) {
     const antwort = app.querySelectorAll('.option')[Number(ereignis.key) - 1];
     if (antwort && !antwort.closest('.gesperrt')) {
