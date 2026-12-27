@@ -12,14 +12,17 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import path from 'node:path';
-import { readFile, appendFile, mkdir, rename } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { createInterface } from 'node:readline';
+import { appendFile, mkdir, readFile, rename } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { Worker } from 'node:worker_threads';
+import { pipeline } from 'node:stream/promises';
 import { oeffentlicheFragen, pruefeAntworten, istGueltig } from './fragen.js';
 import { marktdaten, stand } from './sekundaer.js';
 import { versionen, TEAM, versionVon, versionVonPort, zentrumVon, passwortVon, passwortVariable } from './versionen.js';
 import { alsCsv, escapeHtml } from './auswertung.js';
 import { zentrumSeite, anmeldeSeite, auswahlSeite, adresse } from './seiten.js';
+import { simulationErstellen, simulationCsvStream, proVersion } from './simulation.js';
 
 const marktHinweise = marktdaten.map(({ zahl, text, jahr }) => ({ zahl, text, jahr }));
 const hier = path.dirname(fileURLToPath(import.meta.url));
@@ -100,17 +103,20 @@ function speichern(version, satz) {
 }
 
 async function antwortenVon(version) {
-  let inhalt;
+  const saetze = [];
+  const stream = createReadStream(antwortDatei(version));
+  const zeilen = createInterface({ input: stream, crlfDelay: Infinity });
   try {
-    inhalt = await readFile(antwortDatei(version), 'utf8');
+    for await (const zeile of zeilen) {
+      if (!zeile.trim()) continue;
+      try { saetze.push({ ...JSON.parse(zeile), version: version.id }); } catch {}
+    }
   } catch (fehler) {
+    stream.destroy();
     if (fehler.code === 'ENOENT') return [];
     throw fehler;
   }
-  return inhalt.split('\n').flatMap((zeile) => {
-    if (!zeile.trim()) return [];
-    try { return [{ ...JSON.parse(zeile), version: version.id }]; } catch { return []; }
-  });
+  return saetze;
 }
 
 // Antworten eines Zentrums: eine Version oder (Team) alle zusammen, nach Zeit sortiert.
@@ -206,16 +212,10 @@ function warnungText() {
 }
 
 // --- Das Auswertungszentrum ----------------------------------------------------------------
-// Nur auf Anforderung berechnen. Gleichzeitige Aufrufe teilen sich einen Worker.
-// Im Speicher bleiben nur die Auswertungen und komprimierten CSV-Dateien.
+// Nur auf Anforderung berechnen; im Speicher bleiben nur die kompakten Kennzahlen (kein Worker-Isolat, keine CSV-Puffer).
 let simulation;
 function simulationLaden() {
-  simulation ??= new Promise((resolve, reject) => {
-    const worker = new Worker(new URL('./simulation.js', import.meta.url));
-    worker.once('message', resolve);
-    worker.once('error', reject);
-    worker.once('exit', (code) => reject(new Error(`Simulation ohne Ergebnis beendet (${code})`)));
-  }).catch((fehler) => {
+  simulation ??= simulationErstellen().catch((fehler) => {
     simulation = undefined;
     throw fehler;
   });
@@ -263,11 +263,16 @@ async function zentrumBearbeiten(req, res, url, zentrum, ansicht) {
   }
 
   if (req.method === 'GET' && ansicht === 'simulation.csv') {
-    const daten = (await simulationLaden())[zentrum.id];
-    return senden(res, 200, daten.csv, 'text/csv; charset=utf-8', {
+    const gesamt = zentrum.team ? proVersion * versionen.length : proVersion;
+    res.writeHead(200, {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Cache-Control': 'no-store',
       'Content-Encoding': 'gzip',
-      'Content-Disposition': `attachment; filename="lootlager-simulation-${zentrum.id}-${daten.gesamt}.csv"`,
+      'Content-Disposition': `attachment; filename="lootlager-simulation-${zentrum.id}-${gesamt}.csv"`,
+      ...sicherheit,
     });
+    await pipeline(simulationCsvStream(zentrum), res);
+    return;
   }
 
   if (req.method === 'GET' && ansicht === 'antworten.csv') {
@@ -337,9 +342,10 @@ async function bearbeiten(req, res) {
 
   if (req.method === 'GET' && statisch[weg]) {
     const [datei, typ] = statisch[weg];
-    const inhalt = await readFile(path.join(hier, 'public', datei));
     const cache = typ.startsWith('image/') ? { 'Cache-Control': 'public, max-age=86400' } : {};
-    return senden(res, 200, inhalt, typ, cache);
+    res.writeHead(200, { 'Content-Type': typ, 'Cache-Control': 'no-store', ...sicherheit, ...cache });
+    await pipeline(createReadStream(path.join(hier, 'public', datei)), res);
+    return;
   }
 
   if (req.method === 'GET' && weg === '/') return html(res, 200, auswahlSeite());

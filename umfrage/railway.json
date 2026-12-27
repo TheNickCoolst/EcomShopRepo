@@ -1,11 +1,11 @@
 {
   "$schema": "https://railway.com/railway.schema.json",
   "build": {
-    "builder": "RAILPACK",
+    "builder": "DOCKERFILE",
+    "dockerfilePath": "Dockerfile",
     "watchPatterns": ["/umfrage/**"]
   },
   "deploy": {
-    "startCommand": "node server.js",
     "healthcheckPath": "/gesund",
     "healthcheckTimeout": 60,
     "restartPolicyType": "ON_FAILURE",
