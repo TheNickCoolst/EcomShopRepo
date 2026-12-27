@@ -1,0 +1,4 @@
+daten
+node_modules
+.git
+.env*

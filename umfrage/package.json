@@ -6,7 +6,7 @@
   "type": "module",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node --max-semi-space-size=1 --max-old-space-size=64 server.js"
   },
   "engines": {
     "node": ">=20"
